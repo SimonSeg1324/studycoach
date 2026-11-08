@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Studycoach – mattehjälp med Simon</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#F6F6F2;--ink:#16181D;--ink2:#2A2D34;--muted:#555A64;--line:#E2E2DA;--line2:#CFCFC4;--blue:#1F3FD1;--blue-d:#152C96;--blue-l:#E6EAFB;--dark:#16181D}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:Inter,system-ui,sans-serif;line-height:1.5;-webkit-font-smoothing:antialiased}
+a{color:var(--blue)}a:hover{color:var(--blue-d)}
+button{font-family:inherit;font-size:16px}
+h1,h2,.display{font-family:'Space Grotesk',sans-serif;font-weight:700;letter-spacing:-0.02em;margin:0}
+h1{font-size:3.4rem;line-height:1.05}
+h2{font-size:2rem;line-height:1.15}
+p{margin:0}
+.wrap{max-width:1160px;margin:0 auto;padding:0 24px}
+.eyebrow{font-size:14px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--blue)}
+.muted{color:var(--muted)}
+
+/* header */
+header{position:sticky;top:0;z-index:10;background:rgba(246,246,242,.9);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+.bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;padding-top:12px;padding-bottom:12px}
+.logo{display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--ink);min-height:44px}
+.logo span{font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:21px}
+nav{display:flex;flex-wrap:wrap;align-items:center;gap:4px}
+.nav{min-height:44px;padding:10px 14px;border-radius:10px;text-decoration:none;color:#3B3F48;font-size:15px;font-weight:500;display:inline-flex;align-items:center;transition:background-color .2s,color .2s}
+.nav:hover{background:#ECECE5;color:var(--ink)}
+.nav.on{background:var(--blue-l);color:var(--blue);font-weight:600}
+
+/* buttons */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:14px 22px;border-radius:12px;font-weight:600;font-size:16px;text-decoration:none;cursor:pointer;border:1px solid transparent;transition:transform .2s ease,background-color .2s ease,box-shadow .2s ease,border-color .2s ease}
+.btn-p{background:var(--blue);color:#fff}
+.btn-p:hover{background:var(--blue-d);color:#fff;transform:translateY(-2px);box-shadow:0 10px 22px rgba(31,63,209,.25)}
+.btn-g{background:#fff;color:var(--ink);border-color:var(--line2)}
+.btn-g:hover{color:var(--ink);border-color:var(--ink);transform:translateY(-2px)}
+.btn-sm{min-height:44px;padding:10px 18px;font-size:15px;border-radius:10px}
+.btn-block{width:100%}
+
+/* cards */
+.card{background:#fff;border:1px solid var(--line);border-radius:18px;padding:24px;display:flex;flex-direction:column;gap:8px;transition:transform .22s ease,box-shadow .22s ease}
+.card:hover{transform:translateY(-3px);box-shadow:0 12px 28px rgba(22,24,29,.10)}
+.card.hl{border:2px solid var(--blue);padding:23px}
+.grid{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}
+.pill{align-self:flex-start;font-size:13px;font-weight:600;padding:5px 10px;border-radius:999px}
+.big{font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:28px;color:var(--blue)}
+.price{font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:32px}
+
+/* views + animation */
+.view{display:none}
+.view.active{display:block;animation:fadeUp .5s cubic-bezier(.2,.7,.2,1) both}
+.view.active .stagger>*{animation:fadeUp .55s cubic-bezier(.2,.7,.2,1) both}
+.view.active .stagger>*:nth-child(2){animation-delay:.07s}
+.view.active .stagger>*:nth-child(3){animation-delay:.14s}
+.view.active .stagger>*:nth-child(4){animation-delay:.21s}
+.view.active .stagger>*:nth-child(5){animation-delay:.28s}
+.view.active .stagger>*:nth-child(6){animation-delay:.35s}
+@keyframes fadeUp{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
+section{padding:80px 0 96px}
+
+/* hero */
+.hero{background-color:var(--bg);background-image:linear-gradient(#E9E9E1 1px,transparent 1px),linear-gradient(90deg,#E9E9E1 1px,transparent 1px);background-size:28px 28px;border-bottom:1px solid var(--line);padding:80px 0 88px}
+.row{display:flex;flex-wrap:wrap;gap:48px;align-items:center}
+.col-main{flex:1 1 520px;min-width:0;display:flex;flex-direction:column;gap:24px}
+.col-side{flex:1 1 340px;min-width:0;display:flex;justify-content:center}
+.chip{align-self:flex-start;background:#fff;border:1px solid #DADAD0;color:#3B3F48;font-size:14px;font-weight:500;padding:7px 12px;border-radius:999px}
+.lead{font-size:1.2rem;line-height:1.6;color:#3B3F48;max-width:560px}
+.profile{width:100%;max-width:420px;background:#fff;border:1px solid #DADAD0;border-radius:20px;padding:28px;display:flex;flex-direction:column;gap:18px;box-shadow:0 12px 32px rgba(22,24,29,.06)}
+.avatar{width:64px;height:64px;border-radius:50%;background:var(--blue-l);color:var(--blue);display:flex;align-items:center;justify-content:center;font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:24px;flex:none}
+.facts{display:flex;flex-direction:column;gap:12px;font-size:15px;color:var(--ink2)}
+.fact{display:flex;gap:10px;align-items:flex-start}
+.fact svg{flex:none}
+
+.steps{background:var(--dark);color:#F6F6F2;border-radius:24px;padding:48px 40px;display:flex;flex-direction:column;gap:32px}
+.step{display:flex;flex-direction:column;gap:10px;border-top:1px solid #3A3D45;padding-top:20px}
+.step .n{font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:18px;color:#9DB0FF}
+.step b{font-size:19px;font-weight:600}
+.step span{color:#C5C7CD;line-height:1.6}
+
+.quote{width:100%;max-width:340px;border-radius:20px;background:var(--blue);color:#fff;padding:28px;display:flex;flex-direction:column;gap:18px}
+.quote .q{font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:26px;line-height:1.2}
+.quote .meta{display:flex;flex-direction:column;gap:10px;font-size:15px;color:var(--blue-l);border-top:1px solid rgba(255,255,255,.25);padding-top:16px}
+.prose{display:flex;flex-direction:column;gap:18px;font-size:1.1rem;line-height:1.7;color:var(--ink2)}
+
+.aside{flex:1 1 300px;min-width:0;background:#fff;border:2px solid var(--blue);border-radius:20px;padding:28px;display:flex;flex-direction:column;gap:16px;box-shadow:0 14px 34px rgba(31,63,209,.10)}
+.kv{display:flex;justify-content:space-between;gap:12px;font-size:15px}
+.kv span:first-child{color:var(--muted)}.kv span:last-child{font-weight:600;text-align:right}
+
+details{background:#fff;border:1px solid var(--line);border-radius:14px;padding:18px 20px;transition:box-shadow .2s}
+details[open]{box-shadow:0 8px 20px rgba(22,24,29,.06)}
+summary{font-weight:600;cursor:pointer;list-style:none;display:flex;justify-content:space-between;gap:12px;align-items:center}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"+";font-size:22px;color:var(--blue);transition:transform .2s}
+details[open] summary::after{transform:rotate(45deg)}
+details p{margin-top:12px;color:#3B3F48;line-height:1.6}
+
+footer{border-top:1px solid var(--line);font-size:14px;color:var(--muted)}
+footer .wrap{display:flex;flex-wrap:wrap;justify-content:space-between;gap:16px;padding-top:28px;padding-bottom:28px}
+footer a{color:var(--muted)}
+
+@media (max-width:640px){
+  h1{font-size:2.3rem}h2{font-size:1.6rem}
+  section{padding:48px 0 64px}.hero{padding:48px 0 56px}
+  .steps{padding:32px 22px}
+  .nav{padding:8px 10px;font-size:14px}
+}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap bar">
+    <a class="logo" href="#hem" aria-label="Studycoach – till startsidan">
+      <svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><rect x="1" y="1" width="32" height="32" rx="8" fill="#1F3FD1"/><path d="M10 22 L17 10 L24 22 M13 18 H21" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <span>Studycoach</span>
+    </a>
+    <nav aria-label="Huvudmeny">
+      <a class="nav" href="#hem" data-view="hem">Hem</a>
+      <a class="nav" href="#om" data-view="om">Om mig</a>
+      <a class="nav" href="#intro" data-view="intro">Gratis introlektion</a>
+      <a class="nav" href="#priser" data-view="priser">Priser</a>
+      <a class="nav" href="#fragor" data-view="fragor">Frågor</a>
+      <a class="btn btn-p btn-sm" href="#boka" style="margin-left:8px">Boka lektion</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+
+<!-- HEM -->
+<div class="view" id="v-hem">
+  <div class="hero">
+    <div class="wrap row">
+      <div class="col-main stagger">
+        <span class="chip">Mattehandledning · digitalt eller i Göteborg</span>
+        <h1>Matte som faktiskt<br>går att förstå.</h1>
+        <p class="lead">Jag heter Simon och studerar Teknisk matematik på Chalmers. Sedan hösten 2024 hjälper jag elever att knäcka matten – från grunderna till svåra provuppgifter – i lugn takt och på deras egna villkor.</p>
+        <div style="display:flex;flex-wrap:wrap;gap:12px">
+          <a class="btn btn-p" href="#intro">Boka gratis introlektion</a>
+          <a class="btn btn-g" href="#om">Vem är jag?</a>
+        </div>
+      </div>
+      <div class="col-side">
+        <div class="profile card" style="padding:28px;gap:18px">
+          <div style="display:flex;align-items:center;gap:14px">
+            <div class="avatar" aria-hidden="true">S</div>
+            <div style="display:flex;flex-direction:column;gap:2px"><b style="font-size:18px;font-weight:600">Simon</b><span class="muted" style="font-size:14px">Mattehandledare i Göteborg</span></div>
+          </div>
+          <div class="facts">
+            <div class="fact"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1F3FD1" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 10 12 5 2 10l10 5 10-5Z"/><path d="M6 12v5c3 2 9 2 12 0v-5"/></svg><span>Civilingenjör Teknisk matematik, Chalmers</span></div>
+            <div class="fact"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1F3FD1" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5V5a2 2 0 0 1 2-2h14v16H6a2 2 0 0 0-2 2.5Z"/><path d="M8 7h8M8 11h6"/></svg><span>Naturvetenskap, Norra Real i Stockholm</span></div>
+            <div class="fact"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1F3FD1" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span>Mattehandledare sedan hösten 2024</span></div>
+            <div class="fact"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1F3FD1" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12v9H4v-9"/><path d="M2 7h20v5H2z"/><path d="M12 21V7"/><path d="M12 7H8a2.5 2.5 0 0 1 0-5c3 0 4 5 4 5Z"/><path d="M12 7h4a2.5 2.5 0 0 0 0-5c-3 0-4 5-4 5Z"/></svg><span>Första lektionen är gratis</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="wrap" style="padding-top:72px;padding-bottom:32px;display:flex;flex-direction:column;gap:24px">
+    <h2>Från högstadiet till Matte 5</h2>
+    <div class="grid stagger">
+      <div class="card"><span class="big">Åk 7–9</span><b>Högstadiet</b><span class="muted" style="font-size:15px">Taluppfattning, algebra, ekvationer och geometri.</span></div>
+      <div class="card"><span class="big">Ma 1–2</span><b>Gymnasiet, grund</b><span class="muted" style="font-size:15px">Funktioner, andragradsekvationer, statistik.</span></div>
+      <div class="card"><span class="big">Ma 3–5</span><b>Gymnasiet, fördjupning</b><span class="muted" style="font-size:15px">Derivator, integraler, trigonometri, komplexa tal.</span></div>
+      <div class="card"><span class="big">Prov</span><b>Inför prov &amp; NP</b><span class="muted" style="font-size:15px">Repetition, gamla prov och strategi för provdagen.</span></div>
+    </div>
+  </div>
+
+  <div class="wrap" style="padding-top:40px;padding-bottom:88px">
+    <div class="steps">
+      <h2>Så går det till</h2>
+      <div class="grid" style="gap:28px;grid-template-columns:repeat(auto-fit,minmax(220px,1fr))">
+        <div class="step"><span class="n">01</span><b>Gratis introlektion</b><span>Vi lär känna varandra och tar reda på var du är och hur du lär dig bäst.</span></div>
+        <div class="step"><span class="n">02</span><b>En plan för dig</b><span>Utifrån det gör jag upplägget – vad vi börjar med och hur ofta vi ses.</span></div>
+        <div class="step"><span class="n">03</span><b>Vi räknar tillsammans</b><span>Digitalt eller på plats i Göteborg. Du bokar själv nästa tid i kalendern.</span></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- OM MIG -->
+<div class="view" id="v-om">
+  <section>
+    <div class="wrap row" style="align-items:flex-start">
+      <div class="stagger" style="flex:1 1 320px;min-width:0;display:flex;flex-direction:column;gap:24px">
+        <span class="eyebrow">Om mig</span>
+        <h1 style="font-size:2.8rem">Jag förklarar<br>tills det klickar.</h1>
+        <div class="quote">
+          <span class="q">”Matte är inte din fiende.”</span>
+          <div class="meta"><span>Teknisk matematik, Chalmers</span><span>Naturvetenskap, Norra Real</span><span>Handledare sedan hösten 2024</span></div>
+        </div>
+      </div>
+      <div class="prose stagger" style="flex:2 1 480px;min-width:0;padding-top:44px">
+        <p>Jag gick naturvetenskapsprogrammet på Norra Real i Stockholm och läser nu civilingenjörsprogrammet Teknisk matematik på Chalmers. Jag har undervisat i matematik privat sedan hösten 2024. Jag vet hur det är att sitta med en uppgift som inte vill lösa sig – och hur skönt det är när det plötsligt klickar.</p>
+        <p>På lektionerna utgår vi från det du jobbar med just nu: läxor, ett kommande prov eller ett område som känns rörigt. Målet är att du ska förstå varför metoden fungerar, inte bara hur den ser ut.</p>
+        <p>Jag älskar att räkna matte och vill att DU också ska kunna känna att matte inte är din fiende.</p>
+        <div style="padding-top:8px"><a class="btn btn-p" href="#intro">Träffa mig gratis</a></div>
+      </div>
+    </div>
+  </section>
+</div>
+
+<!-- INTROLEKTION -->
+<div class="view" id="v-intro">
+  <section>
+    <div class="wrap row" style="align-items:flex-start">
+      <div class="stagger" style="flex:999 1 520px;min-width:0;display:flex;flex-direction:column;gap:22px">
+        <span class="pill" style="background:#E6F4EA;color:#1D5A26;font-size:14px;padding:7px 12px">Gratis · 30 minuter · ingen bindning</span>
+        <h1 style="font-size:3rem">Låt oss lära<br>känna varandra.</h1>
+        <p class="lead" style="max-width:600px">Innan vi börjar räkna på riktigt vill jag veta vem du är, var du befinner dig i matten och hur du lär dig bäst. Då kan varje lektion efteråt läggas upp precis för dig.</p>
+        <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px;padding-top:6px">
+          <div class="card" style="padding:20px"><b>Var är du nu?</b><span class="muted" style="font-size:15px">Kurs, betyg du siktar på och vad som känns svårast just nu.</span></div>
+          <div class="card" style="padding:20px"><b>Hur lär du dig bäst?</b><span class="muted" style="font-size:15px">Bilder, exempel, egna försök först – vi testar och ser vad som funkar.</span></div>
+          <div class="card" style="padding:20px"><b>Några uppgifter ihop</b><span class="muted" style="font-size:15px">Lugnt och utan press, så att jag ser hur du tänker.</span></div>
+          <div class="card" style="padding:20px"><b>En plan framåt</b><span class="muted" style="font-size:15px">Du får ett förslag på upplägg – och bestämmer själv om du vill fortsätta.</span></div>
+        </div>
+      </div>
+      <aside class="aside">
+        <span class="display" style="font-size:22px">Boka introlektion</span>
+        <div class="kv"><span>Längd</span><span>30 min</span></div>
+        <div class="kv"><span>Pris</span><span>0 kr</span></div>
+        <div class="kv" style="border-bottom:1px solid var(--line);padding-bottom:16px"><span>Var</span><span>Google Meet eller Göteborg</span></div>
+        <a class="btn btn-p btn-block" href="https://calendar.app.google/rZuH5xMf2R5YRBeV6" target="_blank" rel="noopener">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 11h18"/></svg>
+          Välj tid i min kalender
+        </a>
+        <span class="muted" style="font-size:13px;line-height:1.5">Bokningen gäller digitalt via Google Meet. Vill du ses i Göteborg? Sms:a <a href="sms:+46704430686">070-443 06 86</a>.</span>
+      </aside>
+    </div>
+  </section>
+</div>
+
+<!-- PRISER -->
+<div class="view" id="v-priser">
+  <section>
+    <div class="wrap" style="display:flex;flex-direction:column;gap:32px">
+      <div style="display:flex;flex-direction:column;gap:10px"><span class="eyebrow">Priser</span><h1 style="font-size:2.8rem">Enkelt och utan bindning</h1></div>
+      <div class="grid stagger" style="grid-template-columns:repeat(auto-fit,minmax(260px,1fr))">
+        <div class="card" style="padding:28px;gap:10px"><b style="font-size:18px">Introlektion</b><span class="price">Gratis</span><span class="muted" style="font-size:15px">30 minuter – vi lär känna varandra</span><a class="btn btn-g btn-sm" href="#intro" style="align-self:flex-start;margin-top:8px">Läs mer</a></div>
+        <div class="card" style="padding:28px;gap:10px"><b style="font-size:18px">Enstaka lektion</b><span class="price">300 kr</span><span class="muted" style="font-size:15px">60 minuter</span></div>
+        <div class="card hl" style="padding:27px;gap:10px"><b style="font-size:18px">Paket – 5 lektioner</b><span class="price">1250 kr</span><span class="muted" style="font-size:15px">5 × 60 minuter</span></div>
+      </div>
+      <p class="muted">Betalning sker med Swish efter lektionen.</p>
+    </div>
+  </section>
+</div>
+
+<!-- FRÅGOR -->
+<div class="view" id="v-fragor">
+  <section>
+    <div class="wrap" style="max-width:860px;display:flex;flex-direction:column;gap:16px">
+      <h1 style="font-size:2.8rem;margin-bottom:12px">Vanliga frågor</h1>
+      <div class="stagger" style="display:flex;flex-direction:column;gap:14px">
+        <details><summary>Vad händer på introlektionen?</summary><p>Vi pratar om var du är i matten och hur du lär dig bäst, räknar några uppgifter tillsammans och gör en plan. Helt utan krav på att boka fler lektioner.</p></details>
+        <details><summary>Hur fungerar digitala lektioner?</summary><p>Vi ses via Google Meet – länken kommer automatiskt i bokningsbekräftelsen. Du behöver bara en dator eller surfplatta.</p></details>
+        <details><summary>Kan vi ses på plats?</summary><p>Ja, i Göteborg. Sms:a <a href="sms:+46704430686">070-443 06 86</a> eller mejla <a href="mailto:simon.segerstedt2@gmail.com">simon.segerstedt2@gmail.com</a> så bestämmer vi tid och plats.</p></details>
+        <details><summary>Kan jag boka bara inför ett prov?</summary><p>Absolut. Vi kan lägga en eller två lektioner veckan innan provet och repetera och gå igenom gamla uppgifter.</p></details>
+        <details><summary>Hur betalar jag?</summary><p>Du betalar enkelt med Swish efter lektionen och får ett kvitto via e-post. Introlektionen är alltid gratis.</p></details>
+        <details><summary>Kan föräldrar boka åt sitt barn?</summary><p>Ja, skriv elevens namn och årskurs när du bokar.</p></details>
+      </div>
+    </div>
+  </section>
+</div>
+
+<!-- BOKA -->
+<div class="view" id="v-boka">
+  <section>
+    <div class="wrap" style="display:flex;flex-direction:column;gap:32px">
+      <div style="display:flex;flex-direction:column;gap:10px">
+        <span class="eyebrow">Boka</span>
+        <h1 style="font-size:2.8rem">Välj vad du vill boka</h1>
+        <p class="muted" style="font-size:1.05rem">Digitala lektioner bokar du direkt i min kalender. Vill du ses på plats i Göteborg? Sms:a eller mejla mig, så bestämmer vi tid och plats.</p>
+      </div>
+      <div class="grid stagger" style="grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:18px">
+        <div class="card hl" style="padding:29px;gap:12px">
+          <span class="pill" style="background:#E6F4EA;color:#1D5A26">Ny elev? Börja här</span>
+          <span class="display" style="font-size:26px">Gratis introlektion</span>
+          <span class="muted">30 minuter via Google Meet. Vi lär känna varandra och gör en plan för dig.</span>
+          <a class="btn btn-p btn-block" style="margin-top:auto" href="https://calendar.app.google/rZuH5xMf2R5YRBeV6" target="_blank" rel="noopener">Välj tid</a>
+        </div>
+        <div class="card" style="padding:30px;gap:12px">
+          <span class="pill" style="background:#F0F0EA;color:#3B3F48">Redan elev</span>
+          <span class="display" style="font-size:26px">Lektion · 60 min</span>
+          <span class="muted">Via Google Meet. 300 kr per lektion, eller 1250 kr för ett paket om fem.</span>
+          <a class="btn btn-g btn-block" style="margin-top:auto" href="https://calendar.app.google/rZuH5xMf2R5YRBeV6" target="_blank" rel="noopener">Välj tid</a>
+        </div>
+        <div class="card" style="padding:30px;gap:12px">
+          <span class="pill" style="background:#FFF1E6;color:#8A3B00">På plats</span>
+          <span class="display" style="font-size:26px">Lektion i Göteborg</span>
+          <span class="muted">Hör av dig så bestämmer vi tid och plats tillsammans. Samma priser som digitalt, och introlektionen är gratis även här.</span>
+          <a class="btn btn-p btn-block" style="margin-top:8px" href="sms:+46704430686"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>Sms:a 070-443 06 86</a>
+          <a class="btn btn-g btn-block" href="mailto:simon.segerstedt2@gmail.com?subject=Lektion%20p%C3%A5%20plats"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>simon.segerstedt2@gmail.com</a>
+        </div>
+      </div>
+    </div>
+  </section>
+</div>
+
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>© 2026 Studycoach · Simon</span>
+    <span><a href="mailto:simon.segerstedt2@gmail.com">simon.segerstedt2@gmail.com</a> · <a href="tel:+46704430686">070-443 06 86</a> · Göteborg</span>
+  </div>
+</footer>
+
+<script>
+(function () {
+  var views = ['hem', 'om', 'intro', 'priser', 'fragor', 'boka'];
+  function show() {
+    var h = (location.hash || '').replace('#', '');
+    if (views.indexOf(h) === -1) h = 'hem';
+    views.forEach(function (v) {
+      var el = document.getElementById('v-' + v);
+      if (v === h) {
+        el.classList.remove('active');
+        void el.offsetWidth; // restart animation
+        el.classList.add('active');
+      } else {
+        el.classList.remove('active');
+      }
+    });
+    document.querySelectorAll('.nav').forEach(function (a) {
+      var on = a.getAttribute('data-view') === h;
+      a.classList.toggle('on', on);
+      if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+    });
+    try { window.scrollTo(0, 0); } catch (e) {}
+  }
+  window.addEventListener('hashchange', show);
+  show();
+})();
+</script>
+</body>
+</html>
