@@ -11,7 +11,7 @@
         moment: [
           {
             id: 'potenser', namn: 'Potenser', kort: 'Bas, exponent och potenslagar.', sok: 'exponent upphöjt',
-            teori: R`<p>En <b>potens</b> är ett kortare sätt att skriva upprepad multiplikation av samma tal: $2^4 = 2\cdot2\cdot2\cdot2 = 16$. Talet $2$ är <b>basen</b> och $4$ är <b>exponenten</b>. Exponenten talar om hur många gånger basen ska multipliceras med sig själv. Potenser används när man räknar med mycket stora eller mycket små tal, och med areor och volymer.</p>
+            teori: R`<p>En <b>potens</b> är ett kortare sätt att skriva upprepad multiplikation av samma tal: $2^4 = 2\cdot2\cdot2\cdot2 = 16$. Talet $2$ är <b>basen</b> och $4$ är <b>exponenten</b>. Exponenten talar om hur många gånger basen förekommer som faktor. Potenser används när man räknar med mycket stora eller mycket små tal, och med areor och volymer.</p>
 <h3>Potenslagarna</h3>
 <p>När basen är densamma gäller:</p>
 <ul><li>$a^m \cdot a^n = a^{m+n}$ (addera exponenterna)</li><li>$\dfrac{a^m}{a^n} = a^{m-n}$ (subtrahera exponenterna)</li><li>$(a^m)^n = a^{m\cdot n}$ (multiplicera exponenterna)</li><li>$a^0 = 1$ (för $a \ne 0$)</li></ul>
