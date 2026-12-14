@@ -138,3 +138,11 @@ a.card:hover{color:var(--ink)}
 .pl-tnav .card{gap:4px}
 .pl-side-link{font-weight:600;font-size:15px;padding:0 4px}
 @media (max-width:600px){.pl-tnav{grid-template-columns:1fr}}
+/* Utbyggd teori: "varför"-rutor och tabeller */
+.pl-why{border-left:3px solid var(--blue);background:var(--blue-l);border-radius:0 14px 14px 0;padding:14px 18px;display:flex;flex-direction:column;gap:8px}
+.pl-why .lbl{font-size:13px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--blue-d)}
+.pl-example{display:flex;flex-direction:column;gap:8px}
+.pl-theory table{border-collapse:collapse;font-size:.95rem;max-width:100%;display:block;overflow-x:auto}
+.pl-theory th,.pl-theory td{border:1px solid var(--line);padding:6px 12px;text-align:left}
+.pl-theory th{background:#FBFBF8;font-weight:600}
+.pl-theory .katex-display{overflow-x:auto;overflow-y:hidden;padding:2px 0}
