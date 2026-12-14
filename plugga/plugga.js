@@ -95,7 +95,7 @@
     for (i = 0; i <= nx; i++) { v = x0 + i * xs; if (Math.abs(v) < 1e-9 || i % everyX) continue; out += '<text x="' + r(sx(v)) + '" y="' + r(Math.min(ax + 16, Hh - 6)) + '" font-size="12" text-anchor="middle" fill="#555A64">' + lbl(H.round(v, 6)) + '</text>'; }
     for (i = 0; i <= ny; i++) { v = y0 + i * ys; if (Math.abs(v) < 1e-9 || i % everyY) continue; out += '<text x="' + r(Math.max(ay - 6, 26)) + '" y="' + r(sy(v) + 4) + '" font-size="12" text-anchor="end" fill="#555A64">' + String(H.round(v, 6)).replace('-', '−').replace('.', ',') + '</text>'; }
     if (x0 <= 0 && x1 >= 0 && y0 <= 0 && y1 >= 0) out += '<text x="' + r(sx(0) - 6) + '" y="' + r(sy(0) + 16) + '" font-size="12" text-anchor="end" fill="#555A64">0</text>';
-    var cols = ['#1F3FD1', '#D9480F', '#2E9E4F'];
+    var cols = ['#2456D6', '#D9480F', '#2E9E4F'];
     (o.kurvor || []).forEach(function (k, j) {
       var pts = [], N = 400, prev = null;
       for (i = 0; i <= N; i++) {
@@ -382,7 +382,7 @@
     root.innerHTML = html;
     if (mId) {
       var el = document.getElementById('pl-t-' + mId);
-      if (el) setTimeout(function () { el.scrollIntoView({ block: 'start' }); }, 30);
+      if (el) setTimeout(function () { if (window.SC) window.SC.scrollToEl(el, 96); else el.scrollIntoView({ block: 'start' }); }, 30);
     }
   }
 
@@ -409,7 +409,7 @@
       crumbs([{ t: 'Plugga', href: '#plugga' }, { t: k.namn, href: '#plugga/' + k.id }, { t: o.namn, href: '#plugga/' + k.id + '/' + o.id }, { t: m.namn }]) +
       '<div class="pl-moment"><div class="pl-main">' +
       '<div class="pl-top"><span class="eyebrow">' + esc(k.kort + ' · ' + o.namn) + '</span><h1 style="font-size:2.4rem">' + esc(m.namn) + '</h1></div>' +
-      '<article class="pl-theory">' + tx(m.teori) + '</article>' +
+      '<details class="pl-tfold"><summary><span><span class="eyebrow">Teori</span><br>' + esc(m.namn) + '</span></summary><article class="pl-theory">' + tx(m.teori) + '</article></details>' +
       '<div id="pl-task-wrap"></div>' +
       '</div><aside class="pl-side">' +
       '<div class="card"><b>Fler moment i ' + esc(o.namn.toLowerCase()) + '</b><ul class="pl-list">' +
@@ -603,7 +603,7 @@
   function burst(el) {
     if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     var b = document.createElement('div'); b.className = 'pl-burst';
-    var cols = ['#1F3FD1', '#2E9E4F', '#9DB0FF', '#F2B33D', '#16181D'];
+    var cols = ['#2456D6', '#2E9E4F', '#9DB0FF', '#F2B33D', '#16181D'];
     for (var i = 0; i < 18; i++) {
       var p = document.createElement('i');
       var a = (i / 18) * Math.PI * 2, d = 90 + Math.random() * 90;
