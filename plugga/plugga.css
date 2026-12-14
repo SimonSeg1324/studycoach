@@ -158,3 +158,14 @@ a.card:hover{color:var(--ink)}
 .pl-tfold[open]>summary{border-bottom:1px solid var(--line)}
 .pl-tfold .pl-theory{border:0;border-radius:0 0 var(--r-lg,20px) var(--r-lg,20px);background:transparent}
 @media (max-width:640px){.pl-top h1{font-size:2.4rem!important}.pl-tfold>summary{font-size:22px;padding:18px 20px}}
+
+/* Simons pluggtips */
+.pl-tips{background:var(--card);border:1px solid var(--line);border-radius:var(--r-lg,20px);padding:30px 32px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2.4fr);gap:28px;align-items:start}
+.pl-tips-head{display:flex;flex-direction:column;gap:8px}
+.pl-tips-title{font-size:clamp(2rem,3vw,2.6rem);line-height:1.02}
+.pl-tips-list{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:18px 28px}
+.pl-tips-list li{display:flex;gap:14px;align-items:flex-start}
+.pl-tips-list b{display:block;font-weight:600;color:var(--ink);margin-bottom:3px}
+.pl-tips-list p{color:var(--muted);font-size:15.5px;line-height:1.55}
+.pl-tips-n{flex:none;width:30px;height:30px;border-radius:50%;background:var(--blue-l);color:var(--blue);font-family:var(--font-display);font-size:19px;display:flex;align-items:center;justify-content:center;line-height:1}
+@media (max-width:760px){.pl-tips{grid-template-columns:minmax(0,1fr);padding:24px 22px;gap:18px}}

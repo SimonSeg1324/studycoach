@@ -278,6 +278,21 @@
       '<a role="tab" href="#plugga/teori' + tail + '" class="' + (mode === 'teori' ? 'on' : '') + '" aria-selected="' + (mode === 'teori') + '">Teori</a></div>';
   }
 
+  // Simons pluggtips: visas överst när man väljer kurs
+  var TIPS = [
+    { t: 'Kort och fokuserat slår långt', d: 'En timme med full fokus och mobilen i ett annat rum ger ofta mer än fyra timmar med den bredvid dig.' },
+    { t: 'Förstå varför, inte bara hur', d: 'Försök verkligen förstå teorin bakom. Den som förstår en formel behöver inte plugga in den rakt upp och ner.' },
+    { t: 'Se matten som ett pussel', d: 'Tänk på en uppgift som ett korsord eller ett pussel. Det är lite roligt att hitta vägen fram.' },
+    { t: 'Plugga med kompisar', d: 'Ta hjälp av varandra. Sitt och plugga tillsammans och förklara för varandra när någon fastnar.' },
+    { t: 'Svårt, men inte omöjligt', d: 'Matte kan vara jättesvårt. Men det är också jättekul när man klarar det.' }
+  ];
+  function tipsBlock() {
+    return '<aside class="pl-tips" aria-label="Simons pluggtips"><div class="pl-tips-head"><span class="eyebrow">Innan du börjar</span><h2 class="pl-tips-title">Simons pluggtips</h2></div>' +
+      '<ol class="pl-tips-list">' + TIPS.map(function (x, i) {
+        return '<li><span class="pl-tips-n">' + (i + 1) + '</span><div><b>' + esc(x.t) + '</b><p>' + esc(x.d) + '</p></div></li>';
+      }).join('') + '</ol></aside>';
+  }
+
   function viewStart(mode) {
     var teori = mode === 'teori', base = teori ? '#plugga/teori/' : '#plugga/';
     var groups = [
@@ -292,6 +307,7 @@
         '<p class="lead" style="max-width:640px">Välj din årskurs eller kurs, sedan område och moment. Varje moment har en kort teoridel och uppgifter som rättas direkt, med tips och fullständiga lösningar.</p></div>') +
       modeTabs(mode) +
       searchBox('', teori ? 'Sök teori, t.ex. "komplexa tal" eller "procent"' : 'Sök moment, t.ex. "komplexa tal" eller "procent"', mode);
+    html += tipsBlock();
     groups.forEach(function (g) {
       var ks = Plugga.kurser.filter(function (k) { return k.grupp === g.id; });
       html += '<div class="pl-group"><h3>' + g.t + '</h3><div class="grid stagger" style="grid-template-columns:repeat(auto-fit,minmax(200px,1fr))">';
