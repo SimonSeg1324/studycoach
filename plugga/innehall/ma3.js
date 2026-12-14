@@ -117,7 +117,7 @@ $$f'(a) = \lim_{h \to 0} \frac{f(a + h) - f(a)}{h}$$`,
             id: 'tangent', namn: 'Tangentens ekvation', kort: 'Rät linje som nuddar grafen.', sok: 'tangent normal ekvation',
             teori: R`<p>Tangenten till $y = f(x)$ i punkten där $x = a$ har lutningen $k = f'(a)$ och går genom $(a, f(a))$.</p>
 <ol><li>Räkna ut $f(a)$ och $f'(a)$.</li><li>Sätt in i $y = kx + m$ och lös ut $m$.</li></ol>
-<div class="pl-example"><span class="lbl">Exempel</span><p>$f(x) = x^2$ i $x = 3$: $f(3) = 9$, $f'(3) = 6$. $9 = 6\cdot 3 + m$ ger $m = -9$. Tangenten är $y = 6x - 9$.</p></div>`,
+<div class="pl-example"><span class="lbl">Exempel</span><p>$f(x) = x^2$ i $x = 3$: $f(3) = 9$, $f'(3) = 6$. Insättning i $y = kx + m$: $9 = 6\cdot 3 + m$ ger $m = -9$. Tangenten är $y = 6x - 9$.</p></div>`,
             uppg: [
               function () {
                 var cs = [nz(-3, 3), rnd(-5, 5), rnd(-6, 6)], a = nz(-3, 3), fa = evalPoly(cs, a), k = evalPoly(derivPoly(cs), a), m = fa - k * a;
