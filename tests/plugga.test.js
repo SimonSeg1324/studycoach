@@ -1,0 +1,101 @@
+// Kör: node tests/plugga.test.js
+// Skapar många varianter av varje uppgift och kontrollerar att allt går att räkna,
+// att all matematik går att rendera med KaTeX och att facit faktiskt godkänns.
+'use strict';
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+
+const dir = path.join(__dirname, '..', 'plugga');
+const katex = require(path.join(dir, 'katex', 'katex.min.js'));
+const ctx = { window: {}, katex, console, Math, String, Number, JSON, localStorage: { getItem() { return null; }, setItem() {} } };
+ctx.window = ctx;
+vm.createContext(ctx);
+vm.runInContext(fs.readFileSync(path.join(dir, 'plugga.js'), 'utf8'), ctx, { filename: 'plugga.js' });
+// samma ordning som i index.html
+const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+const files = [...html.matchAll(/src="plugga\/innehall\/([^"]+\.js)"/g)].map(m => m[1]);
+const onDisk = fs.readdirSync(path.join(dir, 'innehall')).filter(f => f.endsWith('.js'));
+onDisk.forEach(f => { if (!files.includes(f)) { console.log('FEL', f, 'laddas inte i index.html'); process.exitCode = 1; } });
+for (const f of files) vm.runInContext(fs.readFileSync(path.join(dir, 'innehall', f), 'utf8'), ctx, { filename: f });
+
+const P = ctx.Plugga;
+const RUNS = +(process.env.RUNS || 300);
+let errors = 0, tasks = 0, moments = 0, felet = 0;
+function fail(where, msg) { msg = String(msg).replace(/<svg[\s\S]*<\/svg>/g, '[graf]'); errors++; if (errors < 60) console.log('FEL', where, '-', msg); }
+
+function texParts(s) {
+  const out = [];
+  String(s).replace(/\$\$([\s\S]+?)\$\$/g, (_, t) => { out.push(t); return ''; })
+    .replace(/\$([^$]+?)\$/g, (_, t) => { out.push(t); return ''; });
+  return out;
+}
+function checkTex(where, s) {
+  if (s == null) return;
+  if (/undefined|NaN|Infinity|\[object/.test(s)) fail(where, 'konstig text: ' + s.slice(0, 160));
+  const dollars = (String(s).replace(/\$\$/g, '').match(/\$/g) || []).length;
+  if (dollars % 2) fail(where, 'udda antal $: ' + s.slice(0, 160));
+  for (const t of texParts(s)) {
+    try { katex.renderToString(t, { throwOnError: true, strict: 'ignore' }); }
+    catch (e) { fail(where, 'KaTeX: ' + e.message.slice(0, 120) + ' i ' + t.slice(0, 80)); }
+  }
+}
+// format som en elev skulle skriva svaret
+function asInput(v) { return String(Math.round(v * 1e6) / 1e6).replace('.', ','); }
+
+const ids = new Set();
+for (const k of P.kurser) {
+  for (const o of k.omraden) {
+    checkTex(k.id + '/' + o.id, o.beskr);
+    for (const m of o.moment) {
+      moments++;
+      const where0 = k.id + '/' + o.id + '/' + m.id;
+      if (ids.has(where0)) fail(where0, 'dubblett-id'); ids.add(where0);
+      checkTex(where0 + ' teori', m.teori);
+      checkTex(where0 + ' kort', m.kort);
+      if (!m.uppg || !m.uppg.length) fail(where0, 'saknar uppgifter');
+      m.uppg.forEach((u, i) => {
+        const n = typeof u === 'function' ? RUNS : 1;
+        for (let r = 0; r < n; r++) {
+          const where = where0 + ' #' + i;
+          let t;
+          try { t = typeof u === 'function' ? u(P.H) : u; } catch (e) { fail(where, 'krasch: ' + e.message); continue; }
+          tasks++;
+          ['q', 'tips', 'losning', 'format'].forEach(f => checkTex(where + ' ' + f, t[f]));
+          if (!t.q) fail(where, 'saknar fråga');
+          if (!t.tips) fail(where, 'saknar tips');
+          if (!t.losning) fail(where, 'saknar lösning');
+          if (t.val) {
+            t.val.forEach(v => checkTex(where + ' val', v));
+            if (!(t.ratt >= 0 && t.ratt < t.val.length)) fail(where, 'ratt utanför val');
+            if (new Set(t.val).size !== t.val.length) fail(where, 'två likadana alternativ: ' + t.val.join(' | '));
+          } else {
+            if (!t.svar || !t.svar.length) { fail(where, 'saknar svar'); continue; }
+            t.svar.forEach(f => {
+              if (typeof f.v !== 'number' || !isFinite(f.v)) fail(where, 'svar ej tal: ' + f.v + ' fråga: ' + t.q);
+              checkTex(where + ' etikett', f.etikett); checkTex(where + ' efter', f.efter);
+            });
+            // facit, skrivet som en elev skriver det, ska godkännas
+            const vals = t.svar.map(f => asInput(f.v));
+            if (!P.check(t, vals).ok) fail(where, 'facit godkänns inte: ' + vals.join(';') + ' fråga: ' + t.q);
+            if (t.oordnad && !P.check(t, vals.slice().reverse()).ok) fail(where, 'oordnad i omvänd ordning godkänns inte');
+            // ett tydligt fel svar ska inte godkännas
+            const wrong = t.svar.map(f => asInput(f.v + 1 + Math.abs(f.v)));
+            if (P.check(t, wrong).ok) fail(where, 'fel svar godkänns');
+          }
+          // extra egen kontroll från uppgiften
+          if (t.kontroll && !t.kontroll()) fail(where, 'egen kontroll misslyckades: ' + t.q);
+          if (t.typ === 'felet') felet++;
+        }
+      });
+    }
+  }
+}
+// tolkning av inmatning
+const pc = [['3', 3], ['-2,5', -2.5], ['−7/4', -1.75], ['x = 3', 3], ['x1=4', 4], ['0.5', 0.5], [' 12 ', 12], ['3/4', 0.75], ['25%', 25]];
+pc.forEach(([s, v]) => { if (Math.abs(P.parse(s) - v) > 1e-12) fail('parse', s + ' gav ' + P.parse(s)); });
+['abc', '', '3x', '1/'].forEach(s => { if (!isNaN(P.parse(s))) fail('parse', JSON.stringify(s) + ' borde vara ogiltigt'); });
+
+console.log(`${P.kurser.length} kurser, ${moments} moment, ${tasks} uppgiftsvarianter testade (varav ${felet} "hitta felet").`);
+if (errors) { console.log(errors + ' fel.'); process.exit(1); }
+console.log('Allt OK.');
