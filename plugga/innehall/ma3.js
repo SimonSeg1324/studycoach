@@ -125,7 +125,7 @@ $$f'(a) = \lim_{h \to 0} \frac{f(a + h) - f(a)}{h}$$
 <tr><td>$x^n$</td><td>$nx^{n-1}$</td></tr>
 <tr><td>$\dfrac{1}{x} = x^{-1}$</td><td>$-\dfrac{1}{x^2}$</td></tr>
 <tr><td>$\sqrt{x} = x^{1/2}$</td><td>$\dfrac{1}{2\sqrt{x}}$</td></tr></table>
-<p>En summa deriveras term för term, och en konstant faktor följer med: $(5x^3)' = 5 \cdot 3x^2 = 15x^2$. Regeln $(x^n)' = nx^{n-1}$ gäller för alla reella $n$, även negativa tal och bråk. Skriv därför om $\frac{1}{x}$ och $\sqrt{x}$ som potenser innan du deriverar.</p>
+<p>En summa deriveras term för term, och en konstant faktor följer med: $(5x^3)' = 5 \cdot 3x^2 = 15x^2$. Regeln $(x^n)' = nx^{n-1}$ gäller för alla reella $n$, även negativa tal och bråk (när $n$ inte är ett heltal gäller den för $x > 0$). Skriv därför om $\frac{1}{x}$ och $\sqrt{x}$ som potenser innan du deriverar.</p>
 <div class="pl-why"><span class="lbl">Varför gäller det?</span><p>En konstant funktion är en vågrät linje, så lutningen är $0$. För $f(x) = x^3$ ger definitionen, med $(x + h)^3 = x^3 + 3x^2h + 3xh^2 + h^3$:</p>$$\frac{(x + h)^3 - x^3}{h} = \frac{3x^2h + 3xh^2 + h^3}{h} = 3x^2 + 3xh + h^2 \;\to\; 3x^2$$<p>På samma sätt ger $x^2$ derivatan $2x$. Mönstret är att exponenten hamnar framför och att exponenten minskar med ett, alltså $nx^{n-1}$.</p></div>
 <div class="pl-example"><span class="lbl">Exempel 1</span><p>$f(x) = 2x^3 - 4x^2 + 7x - 1$. Beräkna $f'(-2)$.</p><p>Term för term: $f'(x) = 6x^2 - 8x + 7$ (konstanten $-1$ försvinner).</p><p>$f'(-2) = 6 \cdot 4 - 8 \cdot (-2) + 7 = 24 + 16 + 7 = 47$.</p></div>
 <div class="pl-example"><span class="lbl">Exempel 2</span><p>$f(x) = \dfrac{6}{x}$. Beräkna $f'(2)$ exakt.</p><p>Skriv om: $f(x) = 6x^{-1}$. Då är $f'(x) = 6 \cdot (-1)x^{-2} = -\dfrac{6}{x^2}$.</p><p>$f'(2) = -\frac{6}{4} = -\frac{3}{2}$.</p></div>
@@ -243,7 +243,7 @@ $$e^y = x \iff y = \ln x$$
 <table><tr><th>$f(x)$</th><th>$F(x)$</th></tr>
 <tr><td>$k$</td><td>$kx + C$</td></tr>
 <tr><td>$x^n$ ($n \ne -1$)</td><td>$\dfrac{x^{n+1}}{n+1} + C$</td></tr>
-<tr><td>$e^{kx}$</td><td>$\dfrac{e^{kx}}{k} + C$</td></tr>
+<tr><td>$e^{kx}$, $k \ne 0$</td><td>$\dfrac{e^{kx}}{k} + C$</td></tr>
 <tr><td>$\dfrac{1}{x}$</td><td>$\ln|x| + C$</td></tr></table>
 <p>Om du vet ett värde på $F$, till exempel $F(0) = 5$, kan du bestämma $C$ och få en enda primitiv funktion.</p>
 <div class="pl-why"><span class="lbl">Varför ser reglerna ut så?</span><p>Kontrollera genom att derivera: $\left(\frac{x^{n+1}}{n+1}\right)' = \frac{(n + 1)x^n}{n + 1} = x^n$. Exponenten ökar alltså med ett och man delar med den nya exponenten, precis tvärtom mot deriveringen. Villkoret $n \ne -1$ behövs eftersom man annars skulle dela med noll.</p><p>Konstanten $C$ finns med eftersom derivatan av en konstant är noll: både $x^2$, $x^2 + 3$ och $x^2 - 7$ har derivatan $2x$.</p></div>

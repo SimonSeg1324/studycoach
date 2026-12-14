@@ -30,7 +30,7 @@
         moment: [
           {
             id: 'rektangular-form', namn: 'Räkna med komplexa tal', kort: 'Addition, subtraktion och multiplikation på formen a + bi.', sok: 'imaginära enheten i komplexa tal rektangulär form realdel imaginärdel',
-            teori: R`<p>Ekvationen $x^2 = -1$ saknar lösning bland de reella talen, eftersom ett reellt tal i kvadrat aldrig blir negativt. Därför utvidgar man talsystemet med en ny siffra, den <b>imaginära enheten</b> $i$, som är definierad så att</p>
+            teori: R`<p>Ekvationen $x^2 = -1$ saknar lösning bland de reella talen, eftersom ett reellt tal i kvadrat aldrig blir negativt. Därför utvidgar man talsystemet med ett nytt tal, den <b>imaginära enheten</b> $i$, som är definierad så att</p>
 $$i^2 = -1$$
 <p>Tal som byggs med $i$ kallas <b>komplexa tal</b>. Du använder dem bland annat när en andragradsekvation får ett negativt tal under rottecknet.</p>
 <h3>Rektangulär form</h3>
@@ -474,7 +474,7 @@ $$\big(f \cdot g\big)' = f' g + f g'$$
 <p>Derivera den första faktorn och behåll den andra, plus behåll den första och derivera den andra.</p>
 <h3>Kvotregeln</h3>
 $$\left(\frac{f}{g}\right)' = \frac{f' g - f g'}{g^2}$$
-<p>Ordningen i täljaren spelar roll eftersom det är ett minustecken. Nämnaren $g^2$ brukar man låta stå kvar ofaktoriserad.</p>
+<p>Ordningen i täljaren spelar roll eftersom det är ett minustecken. Nämnaren $g^2$ brukar man låta stå kvar outvecklad, alltså utan att kvadrera ut parentesen.</p>
 <div class="pl-why"><span class="lbl">Varför gäller det?</span><p>Tänk på $f \cdot g$ som arean av en rektangel med sidorna $f$ och $g$. När $x$ ökar en liten bit $h$ växer sidorna med ungefär $f'h$ och $g'h$. Arean växer då med två smala remsor, $f'h \cdot g$ och $f \cdot g'h$, plus en liten hörnruta $f'h \cdot g'h$. Dela ökningen med $h$:</p>$$\frac{\Delta(fg)}{h} \approx f'g + fg' + f'g'h \;\to\; f'g + fg' \quad \text{när } h \to 0$$<p>Hörnrutan försvinner eftersom den innehåller $h^2$. Kvotregeln kan härledas ur produktregeln genom att skriva $f = \frac{f}{g} \cdot g$ och lösa ut derivatan av $\frac{f}{g}$.</p></div>
 <div class="pl-example"><span class="lbl">Exempel 1</span><p>$f(x) = x^2e^{3x}$. Då är $f'(1) = Ae^3$. Bestäm $A$.</p><p>Faktorerna är $x^2$ med derivatan $2x$, och $e^{3x}$ med derivatan $3e^{3x}$.</p><p>$f'(x) = 2x \cdot e^{3x} + x^2 \cdot 3e^{3x} = e^{3x}(3x^2 + 2x)$.</p><p>$f'(1) = e^3(3 + 2) = 5e^3$, så $A = 5$.</p></div>
 <div class="pl-example"><span class="lbl">Exempel 2</span><p>$f(x) = xe^{-2x}$. Beräkna $f'(1)$.</p><p>$f'(x) = 1 \cdot e^{-2x} + x \cdot (-2)e^{-2x} = e^{-2x}(1 - 2x)$.</p><p>$f'(1) = e^{-2}(1 - 2) = -e^{-2}$.</p></div>
