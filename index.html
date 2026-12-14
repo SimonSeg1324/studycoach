@@ -19,6 +19,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="plugga/katex/katex.min.css">
+<link rel="stylesheet" href="plugga/plugga.css">
 <style>
 :root{--bg:#F6F6F2;--ink:#16181D;--ink2:#2A2D34;--muted:#555A64;--line:#E2E2DA;--line2:#CFCFC4;--blue:#1F3FD1;--blue-d:#152C96;--blue-l:#E6EAFB;--dark:#16181D}
 *{box-sizing:border-box}
@@ -114,6 +116,8 @@ footer{border-top:1px solid var(--line);font-size:14px;color:var(--muted)}
 footer .wrap{display:flex;flex-wrap:wrap;justify-content:space-between;gap:16px;padding-top:28px;padding-bottom:28px}
 footer a{color:var(--muted)}
 
+.pl-teaser{flex-direction:row;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:20px;padding:28px;border:2px solid var(--blue)}
+
 @media (max-width:640px){
   h1{font-size:2.3rem}h2{font-size:1.6rem}
   section{padding:48px 0 64px}.hero{padding:48px 0 56px}
@@ -133,6 +137,7 @@ footer a{color:var(--muted)}
     </a>
     <nav aria-label="Huvudmeny">
       <a class="nav" href="#hem" data-view="hem">Hem</a>
+      <a class="nav" href="#plugga" data-view="plugga">Plugga</a>
       <a class="nav" href="#om" data-view="om">Om mig</a>
       <a class="nav" href="#intro" data-view="intro">Gratis introlektion</a>
       <a class="nav" href="#priser" data-view="priser">Priser</a>
@@ -184,6 +189,17 @@ footer a{color:var(--muted)}
     </div>
   </div>
 
+  <div class="wrap" style="padding-top:24px;padding-bottom:16px">
+    <a class="card pl-teaser" href="#plugga">
+      <div style="display:flex;flex-direction:column;gap:8px;flex:1 1 420px;min-width:0">
+        <span class="pill" style="background:var(--blue-l);color:var(--blue)">Nytt · gratis</span>
+        <span class="display" style="font-size:26px">Plugga själv i pluggverktyget</span>
+        <span class="muted">Välj årskurs eller kurs och moment. Kort teori, uppgifter som rättas direkt, tips och fullständiga lösningar.</span>
+      </div>
+      <span class="btn btn-p" style="flex:none">Börja plugga →</span>
+    </a>
+  </div>
+
   <div class="wrap" style="padding-top:40px;padding-bottom:88px">
     <div class="steps">
       <h2>Så går det till</h2>
@@ -194,6 +210,11 @@ footer a{color:var(--muted)}
       </div>
     </div>
   </div>
+</div>
+
+<!-- PLUGGA -->
+<div class="view" id="v-plugga">
+  <div id="plugga-root"></div>
 </div>
 
 <!-- OM MIG -->
@@ -336,12 +357,26 @@ footer a{color:var(--muted)}
   </div>
 </footer>
 
+<script defer src="plugga/katex/katex.min.js"></script>
+<script defer src="plugga/plugga.js"></script>
+<script defer src="plugga/innehall/ak7.js"></script>
+<script defer src="plugga/innehall/ak8.js"></script>
+<script defer src="plugga/innehall/ak9.js"></script>
+<script defer src="plugga/innehall/ma1.js"></script>
+<script defer src="plugga/innehall/ma2.js"></script>
+<script defer src="plugga/innehall/ma3.js"></script>
+<script defer src="plugga/innehall/ma4.js"></script>
+<script defer src="plugga/innehall/ma5.js"></script>
 <script>
-(function () {
-  var views = ['hem', 'om', 'intro', 'priser', 'fragor', 'boka'];
+document.addEventListener('DOMContentLoaded', function () {
+  var views = ['hem', 'plugga', 'om', 'intro', 'priser', 'fragor', 'boka'];
+  var baseTitle = document.title;
   function show() {
-    var h = (location.hash || '').replace('#', '');
+    var parts = decodeURIComponent((location.hash || '').replace('#', '')).split('/');
+    var h = parts[0];
     if (views.indexOf(h) === -1) h = 'hem';
+    if (h === 'plugga' && window.Plugga) Plugga.render(parts.slice(1));
+    else document.title = baseTitle;
     views.forEach(function (v) {
       var el = document.getElementById('v-' + v);
       if (v === h) {
@@ -361,7 +396,7 @@ footer a{color:var(--muted)}
   }
   window.addEventListener('hashchange', show);
   show();
-})();
+});
 </script>
 </body>
 </html>
