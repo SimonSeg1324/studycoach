@@ -246,16 +246,16 @@
     return list;
   }
   function norm(s) { return String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, ''); }
-  function searchBox(courseId, placeholder) {
+  function searchBox(courseId, placeholder, mode) {
     return '<div class="pl-search">' + ICON_SEARCH +
-      '<input type="search" id="pl-q" autocomplete="off" placeholder="' + esc(placeholder) + '" aria-label="Sök moment" data-course="' + (courseId || '') + '"></div>' +
+      '<input type="search" id="pl-q" autocomplete="off" placeholder="' + esc(placeholder) + '" aria-label="Sök moment" data-course="' + (courseId || '') + '" data-mode="' + (mode || '') + '"></div>' +
       '<div class="pl-results" id="pl-results" aria-live="polite"></div>';
   }
   function wireSearch() {
     var inp = document.getElementById('pl-q');
     if (!inp) return;
     var out = document.getElementById('pl-results');
-    var list = allMoments(inp.getAttribute('data-course') || null);
+    var list = allMoments(inp.getAttribute('data-course') || null), teori = inp.getAttribute('data-mode') === 'teori';
     inp.addEventListener('input', function () {
       var q = norm(inp.value.trim());
       if (q.length < 2) { out.innerHTML = ''; return; }
@@ -265,33 +265,46 @@
         return words.every(function (w) { return hay.indexOf(w) !== -1; });
       }).slice(0, 12);
       out.innerHTML = hits.length ? hits.map(function (x) {
-        return '<a class="pl-hit" href="#plugga/' + x.k.id + '/' + x.o.id + '/' + x.m.id + '"><span><b style="font-weight:600">' + esc(x.m.namn) + '</b><br><small>' + esc(x.k.namn) + ' · ' + esc(x.o.namn) + '</small></span><span class="pl-card-arrow" aria-hidden="true">→</span></a>';
+        return '<a class="pl-hit" href="#plugga/' + (teori ? 'teori/' : '') + x.k.id + '/' + x.o.id + '/' + x.m.id + '"><span><b style="font-weight:600">' + esc(x.m.namn) + '</b><br><small>' + esc(x.k.namn) + ' · ' + esc(x.o.namn) + '</small></span><span class="pl-card-arrow" aria-hidden="true">→</span></a>';
       }).join('') : '<p class="pl-empty">Inga moment matchar. Testa ett annat ord, t.ex. "ekvation" eller "procent".</p>';
     });
   }
 
-  function viewStart() {
+  // Flikar högst upp i pluggverktyget: Träna (uppgifter) och Teori (läsa)
+  function modeTabs(mode, kId) {
+    var tail = kId ? '/' + kId : '';
+    return '<div class="pl-modes" role="tablist" aria-label="Välj del">' +
+      '<a role="tab" href="#plugga' + tail + '" class="' + (mode === 'teori' ? '' : 'on') + '" aria-selected="' + (mode !== 'teori') + '">Träna</a>' +
+      '<a role="tab" href="#plugga/teori' + tail + '" class="' + (mode === 'teori' ? 'on' : '') + '" aria-selected="' + (mode === 'teori') + '">Teori</a></div>';
+  }
+
+  function viewStart(mode) {
+    var teori = mode === 'teori', base = teori ? '#plugga/teori/' : '#plugga/';
     var groups = [
       { id: 'hs', t: 'Högstadiet' },
       { id: 'gy', t: 'Gymnasiet' }
     ];
     var html = '<section><div class="wrap" style="display:flex;flex-direction:column;gap:36px">' +
       '<div class="pl-top stagger"><span class="eyebrow">Pluggverktyget</span>' +
-      '<h1 style="font-size:2.8rem">Plugga matte själv,<br>steg för steg.</h1>' +
-      '<p class="lead" style="max-width:640px">Välj din årskurs eller kurs, sedan område och moment. Varje moment har en kort teoridel och uppgifter som rättas direkt, med tips och fullständiga lösningar.</p></div>' +
-      searchBox('', 'Sök moment, t.ex. "komplexa tal" eller "procent"');
+      (teori ? '<h1 style="font-size:2.8rem">Läs på om<br>det du behöver.</h1>' +
+        '<p class="lead" style="max-width:640px">All teori samlad per kurs och område, med förklaringar och exempel. När du har läst kan du gå direkt till uppgifter om samma sak.</p></div>'
+        : '<h1 style="font-size:2.8rem">Plugga matte själv,<br>steg för steg.</h1>' +
+        '<p class="lead" style="max-width:640px">Välj din årskurs eller kurs, sedan område och moment. Varje moment har en kort teoridel och uppgifter som rättas direkt, med tips och fullständiga lösningar.</p></div>') +
+      modeTabs(mode) +
+      searchBox('', teori ? 'Sök teori, t.ex. "komplexa tal" eller "procent"' : 'Sök moment, t.ex. "komplexa tal" eller "procent"', mode);
     groups.forEach(function (g) {
       var ks = Plugga.kurser.filter(function (k) { return k.grupp === g.id; });
       html += '<div class="pl-group"><h3>' + g.t + '</h3><div class="grid stagger" style="grid-template-columns:repeat(auto-fit,minmax(200px,1fr))">';
       ks.forEach(function (k) {
         var s = courseStats(k);
-        html += '<a class="card pl-course" href="#plugga/' + k.id + '"><span class="big">' + esc(k.kort) + '</span><b>' + esc(k.namn) + '</b>' +
+        html += '<a class="card pl-course" href="' + base + k.id + '"><span class="big">' + esc(k.kort) + '</span><b>' + esc(k.namn) + '</b>' +
           '<span class="muted" style="font-size:15px">' + esc(k.beskr) + '</span>' +
-          '<span class="pl-meta"><span class="pl-tag' + (s.done ? ' done' : '') + '">' + s.done + ' av ' + s.total + ' moment klara</span>' + bar(s) + '</span></a>';
+          (teori ? '<span class="pl-meta"><span class="pl-tag">' + k.omraden.length + ' områden · ' + s.total + ' moment</span><span class="pl-card-arrow" style="margin-left:auto">Läs →</span></span></a>'
+            : '<span class="pl-meta"><span class="pl-tag' + (s.done ? ' done' : '') + '">' + s.done + ' av ' + s.total + ' moment klara</span>' + bar(s) + '</span></a>');
       });
       html += '</div></div>';
     });
-    html += npBlock();
+    if (!teori) html += npBlock();
     html += '<p class="muted" style="font-size:14px;max-width:760px">Innehållet följer Skolverkets centrala innehåll för matematik i årskurs 7–9 (Lgr22) och gymnasiets kurser Matematik 1c–5. Går du a- eller b-spåret finns det mesta av ditt innehåll också här. Dina framsteg sparas bara i den här webbläsaren.</p>';
     html += '</div></section>';
     root.innerHTML = html;
@@ -314,25 +327,63 @@
     return html;
   }
 
-  function viewCourse(k) {
+  function viewCourse(k, mode) {
+    var teori = mode === 'teori', base = teori ? '#plugga/teori/' : '#plugga/';
     var html = '<section><div class="wrap" style="display:flex;flex-direction:column;gap:28px">' +
-      crumbs([{ t: 'Plugga', href: '#plugga' }, { t: k.namn }]) +
-      '<div class="pl-top stagger"><span class="eyebrow">' + esc(k.kort) + '</span><h1 style="font-size:2.6rem">' + esc(k.namn) + '</h1>' +
-      '<p class="lead" style="max-width:640px">' + esc(k.beskr) + ' Välj ett område.</p></div>' +
-      searchBox(k.id, 'Sök i ' + k.namn + ' …') +
+      crumbs(teori ? [{ t: 'Plugga', href: '#plugga' }, { t: 'Teori', href: '#plugga/teori' }, { t: k.namn }] : [{ t: 'Plugga', href: '#plugga' }, { t: k.namn }]) +
+      '<div class="pl-top stagger"><span class="eyebrow">' + esc(k.kort) + (teori ? ' · Teori' : '') + '</span><h1 style="font-size:2.6rem">' + esc(k.namn) + '</h1>' +
+      '<p class="lead" style="max-width:640px">' + esc(k.beskr) + (teori ? ' Välj vilket område du vill läsa om.' : ' Välj ett område.') + '</p></div>' +
+      modeTabs(mode, k.id) +
+      searchBox(k.id, 'Sök i ' + k.namn + ' …', mode) +
       '<div class="grid stagger" style="grid-template-columns:repeat(auto-fit,minmax(250px,1fr))">';
     k.omraden.forEach(function (o) {
       var s = areaStats(k, o);
-      html += '<a class="card" href="#plugga/' + k.id + '/' + o.id + '"><span class="display" style="font-size:22px">' + esc(o.namn) + '</span>' +
+      html += '<a class="card" href="' + base + k.id + '/' + o.id + '"><span class="display" style="font-size:22px">' + esc(o.namn) + '</span>' +
         '<span class="muted" style="font-size:15px">' + esc(o.beskr) + '</span>' +
-        '<span class="pl-meta"><span class="pl-tag' + (s.done === s.total ? ' done' : '') + '">' + s.done + '/' + s.total + ' klara</span>' + bar(s) + '</span></a>';
+        (teori ? '<span class="pl-meta"><span class="pl-tag">' + o.moment.length + ' moment</span><span class="pl-card-arrow" style="margin-left:auto">Läs →</span></span></a>'
+          : '<span class="pl-meta"><span class="pl-tag' + (s.done === s.total ? ' done' : '') + '">' + s.done + '/' + s.total + ' klara</span>' + bar(s) + '</span></a>');
     });
     html += '</div>';
-    var np = NP.filter(function (n) { return n.id === k.id; })[0];
+    var np = !teori && NP.filter(function (n) { return n.id === k.id; })[0];
     if (np) html += '<p style="font-size:15px">Inför provet: <a href="' + np.href + '" target="_blank" rel="noopener">gamla nationella prov för ' + esc(np.t) + ' ↗</a></p>';
     html += '</div></section>';
     root.innerHTML = html;
     wireSearch();
+  }
+
+  // Teori: allt om ett område på en sida. Om ett moment anges scrollar sidan dit.
+  function viewTheory(k, o, mId) {
+    var ai = k.omraden.indexOf(o), prev = k.omraden[ai - 1], next = k.omraden[ai + 1];
+    var html = '<section><div class="wrap" style="display:flex;flex-direction:column;gap:24px">' +
+      crumbs([{ t: 'Plugga', href: '#plugga' }, { t: 'Teori', href: '#plugga/teori' }, { t: k.namn, href: '#plugga/teori/' + k.id }, { t: o.namn }]) +
+      '<div class="pl-moment"><div class="pl-main">' +
+      '<div class="pl-top"><span class="eyebrow">' + esc(k.kort) + ' · Teori</span><h1 style="font-size:2.4rem">' + esc(o.namn) + '</h1>' +
+      '<p class="lead" style="max-width:640px">' + esc(o.beskr) + '</p></div>';
+    o.moment.forEach(function (m, i) {
+      html += '<article class="pl-theory pl-tsec" id="pl-t-' + m.id + '"><span class="pl-tag" style="align-self:flex-start">Moment ' + (i + 1) + '</span>' +
+        '<h2 class="pl-th">' + esc(m.namn) + '</h2>' + tx(m.teori) +
+        '<a class="btn btn-g btn-sm pl-train" href="#plugga/' + k.id + '/' + o.id + '/' + m.id + '">Träna på ' + esc(m.namn.toLowerCase()) + ' →</a></article>';
+    });
+    html += '<div class="pl-tnav">' +
+      (prev ? '<a class="card" href="#plugga/teori/' + k.id + '/' + prev.id + '"><small class="muted">← Föregående område</small><b>' + esc(prev.namn) + '</b></a>' : '<span></span>') +
+      (next ? '<a class="card" href="#plugga/teori/' + k.id + '/' + next.id + '" style="text-align:right"><small class="muted">Nästa område →</small><b>' + esc(next.namn) + '</b></a>' : '<span></span>') +
+      '</div>';
+    html += '</div><aside class="pl-side">' +
+      '<div class="card"><b>I det här området</b><ul class="pl-list">' +
+      o.moment.map(function (mm) {
+        return '<li><a class="' + (mm.id === mId ? 'on' : '') + '" href="#plugga/teori/' + k.id + '/' + o.id + '/' + mm.id + '"><span>' + esc(mm.namn) + '</span></a></li>';
+      }).join('') + '</ul></div>' +
+      '<div class="card"><b>Andra områden i ' + esc(k.namn) + '</b><ul class="pl-list">' +
+      k.omraden.filter(function (oo) { return oo !== o; }).map(function (oo) {
+        return '<li><a href="#plugga/teori/' + k.id + '/' + oo.id + '"><span>' + esc(oo.namn) + '</span></a></li>';
+      }).join('') + '</ul></div>' +
+      '<div class="pl-help"><span>Vill du gå igenom ' + esc(o.namn.toLowerCase()) + ' med någon? Första lektionen är gratis.</span> <a href="#intro">Läs om introlektionen</a></div>' +
+      '</aside></div></div></section>';
+    root.innerHTML = html;
+    if (mId) {
+      var el = document.getElementById('pl-t-' + mId);
+      if (el) setTimeout(function () { el.scrollIntoView({ block: 'start' }); }, 30);
+    }
   }
 
   function viewArea(k, o) {
@@ -365,6 +416,7 @@
       o.moment.map(function (mm) {
         return '<li><a class="' + (mm === m ? 'on' : '') + '" href="#plugga/' + k.id + '/' + o.id + '/' + mm.id + '"><span>' + esc(mm.namn) + '</span>' + (isDone(k, o, mm) ? '<span class="pl-check" aria-label="klar">✓</span>' : '') + '</a></li>';
       }).join('') + '</ul></div>' +
+      '<a class="pl-side-link" href="#plugga/teori/' + k.id + '/' + o.id + '/' + m.id + '">Läs all teori om ' + esc(o.namn.toLowerCase()) + ' →</a>' +
       '<div class="pl-help"><span>Vill du gå igenom ' + esc(m.namn.toLowerCase()) + ' med någon? Första lektionen är gratis.</span> <a href="#intro">Läs om introlektionen</a></div>' +
       '</aside></div></div></section>';
     root.innerHTML = html;
@@ -568,11 +620,21 @@
   var PRAISE = ['Rätt! Snyggt jobbat.', 'Helt rätt!', 'Rätt, du har koll på det här.', 'Precis! Fortsätt så.', 'Rätt svar!'];
 
   /* ---------- routing ---------- */
+  function o_title(o, k) { return 'Teori: ' + o.namn + ' – ' + k.namn; }
   Plugga.render = function (parts) {
     root = document.getElementById('plugga-root');
     if (!root) return;
-    var k = findCourse(parts[0]), o = findArea(k, parts[1]), m = findMoment(o, parts[2]);
     var title = 'Plugga matte';
+    if (parts[0] === 'teori') {
+      var tk = findCourse(parts[1]), to = findArea(tk, parts[2]);
+      if (current.obs) current.obs.disconnect();
+      if (to) { viewTheory(tk, to, parts[3]); title = o_title(to, tk); }
+      else if (tk) { viewCourse(tk, 'teori'); title = 'Teori – ' + tk.namn; }
+      else { viewStart('teori'); title = 'Teori i matte'; }
+      document.title = title + ' | Studycoach';
+      return;
+    }
+    var k = findCourse(parts[0]), o = findArea(k, parts[1]), m = findMoment(o, parts[2]);
     if (m) { viewMoment(k, o, m); title = m.namn + ' – ' + k.namn; }
     else if (o) { viewArea(k, o); title = o.namn + ' – ' + k.namn; }
     else if (k) { viewCourse(k); title = k.namn; }

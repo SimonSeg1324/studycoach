@@ -125,3 +125,16 @@ a.card:hover{color:var(--ink)}
 .pl-tag.graf{background:#E6F4EA;color:#1D5A26}
 
 .pl-np-link{margin-top:auto;font-weight:600;color:var(--blue,#1F3FD1);font-size:15px}
+
+/* Träna / Teori-flikar och teorisidor */
+.pl-modes{display:inline-flex;align-self:flex-start;gap:4px;padding:4px;background:#fff;border:1px solid var(--line);border-radius:12px}
+.pl-modes a{padding:9px 22px;border-radius:9px;text-decoration:none;color:var(--ink2);font-weight:600;font-size:15px}
+.pl-modes a:hover{color:var(--blue)}
+.pl-modes a.on{background:var(--blue);color:#fff}
+.pl-tsec{scroll-margin-top:96px}
+.pl-th{margin:0;font-family:'Space Grotesk',sans-serif;font-size:24px;color:var(--ink);line-height:1.25}
+.pl-train{align-self:flex-start;margin-top:4px}
+.pl-tnav{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.pl-tnav .card{gap:4px}
+.pl-side-link{font-weight:600;font-size:15px;padding:0 4px}
+@media (max-width:600px){.pl-tnav{grid-template-columns:1fr}}
