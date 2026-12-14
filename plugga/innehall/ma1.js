@@ -23,7 +23,7 @@ $$a^m \cdot a^n = a^{m+n} \qquad \frac{a^m}{a^n} = a^{m-n} \qquad (a^m)^n = a^{m
                 var t = rnd(0, 2), b, e, s, q, l;
                 if (t === 0) { b = rnd(2, 5); e = rnd(1, b === 2 ? 4 : 2); s = 1 / Math.pow(b, e); q = R`$${b}^{-${e}}$`; l = [R`$${b}^{-${e}} = \frac{1}{${b}^{${e}}}$`, R`$= \frac{1}{${Math.pow(b, e)}}$`]; }
                 else if (t === 1) { var r = rnd(2, 5), n = pick([2, 3]); b = Math.pow(r, n); s = r; q = R`$${b}^{1/${n}}$`; l = [R`$${b}^{1/${n}} = ${n === 2 ? '\\sqrt{' + b + '}' : '\\sqrt[3]{' + b + '}'}$`, R`$= ${r}$ eftersom $${r}^{${n}} = ${b}$`]; }
-                else { var r2 = rnd(2, 3), n2 = pick([2, 3]), m = rnd(2, 3); b = Math.pow(r2, n2); s = Math.pow(r2, m); q = R`$${b}^{${m}/${n2}}$`; l = [R`$${b}^{${m}/${n2}} = \left(${b}^{1/${n2}}\right)^{${m}}$`, R`$${b}^{1/${n2}} = ${r2}$`, R`$${r2}^{${m}} = ${s}$`]; }
+                else { var r2 = rnd(2, 3), n2 = pick([2, 3]), m = 5 - n2; b = Math.pow(r2, n2); s = Math.pow(r2, m); q = R`$${b}^{${m}/${n2}}$`; l = [R`$${b}^{${m}/${n2}} = \left(${b}^{1/${n2}}\right)^{${m}}$`, R`$${b}^{1/${n2}} = ${r2}$`, R`$${r2}^{${m}} = ${s}$`]; }
                 return { q: 'Beräkna ' + q + ' exakt.', svar: [{ v: s }], format: 'Svara exakt, t.ex. 1/8 eller 4.', tips: t === 0 ? 'Negativ exponent betyder ett genom.' : 'Bråkexponent betyder rot.', losning: steg(l) };
               },
               function () {

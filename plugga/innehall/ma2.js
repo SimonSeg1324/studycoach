@@ -1,6 +1,7 @@
 (function () {
   var H = Plugga.H, R = H.R, rnd = H.rnd, nz = H.nz, pick = H.pick, num = H.num, par = H.par, frac = H.frac, steg = H.steg;
   var HELTAL = 'Svara med ett heltal.';
+  function ek(k) { return k === 1 ? '' : k === -1 ? '-' : String(k); } // koefficient framför variabel
   var lg = function (x) { return Math.log(x) / Math.LN10; };
 
   Plugga.kurs({
@@ -20,8 +21,8 @@ $$(a + b)(a - b) = a^2 - b^2$$
             uppg: [
               function () {
                 var t = rnd(0, 1), a = rnd(1, 4), b = nz(-7, 7), e, A, B, C, l;
-                if (t === 0) { e = R`(${a === 1 ? '' : a}x ${b < 0 ? '-' : '+'} ${Math.abs(b)})^2`; A = a * a; B = 2 * a * b; C = b * b; l = [R`Kvadreringsregeln med $${a === 1 ? '' : a}x$ och $${Math.abs(b)}$.`, R`$(${a === 1 ? '' : a}x)^2 = ${A}x^2$, $\;2 \cdot ${a === 1 ? '' : a}x \cdot ${par(b)} = ${B}x$, $\;${par(b)}^2 = ${C}$`, R`$= ${H.poly([A, B, C])}$`]; }
-                else { b = Math.abs(b); e = R`(${a === 1 ? '' : a}x + ${b})(${a === 1 ? '' : a}x - ${b})`; A = a * a; B = 0; C = -b * b; l = [R`Konjugatregeln: $(a + b)(a - b) = a^2 - b^2$`, R`$= (${a === 1 ? '' : a}x)^2 - ${b}^2 = ${H.poly([A, 0, C])}$`]; }
+                if (t === 0) { e = R`(${a === 1 ? '' : a}x ${b < 0 ? '-' : '+'} ${Math.abs(b)})^2`; A = a * a; B = 2 * a * b; C = b * b; l = [R`Kvadreringsregeln med $${a === 1 ? '' : a}x$ och $${Math.abs(b)}$.`, R`$${a === 1 ? 'x^2' : '(' + a + 'x)^2'} = ${ek(A)}x^2$, $\;2 \cdot ${a === 1 ? '' : a}x \cdot ${par(b)} = ${B}x$, $\;${par(b)}^2 = ${C}$`, R`$= ${H.poly([A, B, C])}$`]; }
+                else { b = Math.abs(b); e = R`(${a === 1 ? '' : a}x + ${b})(${a === 1 ? '' : a}x - ${b})`; A = a * a; B = 0; C = -b * b; l = [R`Konjugatregeln: $(a + b)(a - b) = a^2 - b^2$`, R`$= ${a === 1 ? 'x^2' : '(' + a + 'x)^2'} - ${b}^2 = ${H.poly([A, 0, C])}$`]; }
                 return { q: R`Utveckla $${e}$ och skriv svaret som $ax^2 + bx + c$.`, svar: [{ etikett: '$a =$', v: A }, { etikett: '$b =$', v: B }, { etikett: '$c =$', v: C }], format: 'Fyll i a, b och c (skriv 0 om en term saknas).', tips: t === 0 ? 'Glöm inte dubbla produkten 2ab.' : 'Konjugatregeln.', losning: steg(l) };
               },
               function () {
@@ -67,7 +68,7 @@ $$x = -\frac{p}{2} \pm \sqrt{\left(\frac{p}{2}\right)^2 - q}$$
                 while (a * d - b * c === 0) d = nz(-4, 5);
                 var e1 = a * x + b * y, e2 = c * x + d * y, det = a * d - b * c;
                 var L1 = H.term(a, 'x', true) + H.term(b, 'y'), L2 = H.term(c, 'x', true) + H.term(d, 'y');
-                return { q: R`Lös ekvationssystemet $\begin{cases} ${L1} = ${e1} \\ ${L2} = ${e2} \end{cases}$`, svar: [{ etikett: '$x =$', v: x }, { etikett: '$y =$', v: y }], format: 'Fyll i x och y.', tips: R`Multiplicera ekvationerna så att $y$-termerna tar ut varandra när du adderar.`, losning: steg([R`Multiplicera första ekvationen med $${par(d)}$ och andra med $${par(-b)}$, och addera.`, R`$y$-termerna försvinner: $(${a}\cdot${par(d)} - ${par(b)}\cdot${par(c)})x = ${e1}\cdot${par(d)} - ${par(b)}\cdot${par(e2)}$`, R`$${det}x = ${e1 * d - b * e2}$, så $x = ${x}$`, R`Sätt in $x = ${x}$ i första ekvationen: $${a * x}${H.term(b, 'y')} = ${e1}$, så $y = ${y}$`]), kontroll: function () { return (e1 * d - b * e2) / det === x; } };
+                return { q: R`Lös ekvationssystemet $\begin{cases} ${L1} = ${e1} \\ ${L2} = ${e2} \end{cases}$`, svar: [{ etikett: '$x =$', v: x }, { etikett: '$y =$', v: y }], format: 'Fyll i x och y.', tips: R`Multiplicera ekvationerna så att $y$-termerna tar ut varandra när du adderar.`, losning: steg([R`Multiplicera första ekvationen med $${par(d)}$ och andra med $${par(-b)}$, och addera.`, R`$y$-termerna försvinner: $(${a}\cdot${par(d)} - ${par(b)}\cdot${par(c)})x = ${e1}\cdot${par(d)} - ${par(b)}\cdot${par(e2)}$`, (det === 1 ? R`$x = ${x}$` : R`$${ek(det)}x = ${e1 * d - b * e2}$, så $x = ${x}$`), R`Sätt in $x = ${x}$ i första ekvationen: $${a * x}${H.term(b, 'y')} = ${e1}$, så $y = ${y}$`]), kontroll: function () { return (e1 * d - b * e2) / det === x; } };
               }
             ]
           },

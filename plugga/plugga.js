@@ -68,10 +68,71 @@
     });
     return out || '0';
   };
+  /* Graf som SVG. o = {x: [min, max], y: [min, max], xsteg, ysteg, xetikett (fn för text på x-axeln),
+   *   kurvor: [{f, farg, namn, streck}], punkter: [[x, y]], namnX: 'x', namnY: 'y'}
+   * Rutnätet följer xsteg/ysteg så att värden kan läsas av exakt. */
+  var grafNr = 0;
+  H.graf = function (o) {
+    var W = 520, Hh = 380, P = 34, id = 'plg' + (++grafNr);
+    var x0 = o.x[0], x1 = o.x[1], y0 = o.y[0], y1 = o.y[1], xs = o.xsteg || 1, ys = o.ysteg || 1;
+    var sx = function (x) { return P + (x - x0) / (x1 - x0) * (W - 2 * P); };
+    var sy = function (y) { return Hh - P - (y - y0) / (y1 - y0) * (Hh - 2 * P); };
+    var r = function (v) { return Math.round(v * 10) / 10; };
+    var out = '<svg viewBox="0 0 ' + W + ' ' + Hh + '" role="img" aria-label="' + (o.alt || 'Graf') + '" xmlns="http://www.w3.org/2000/svg">';
+    out += '<defs><clipPath id="' + id + '"><rect x="' + P + '" y="' + P + '" width="' + (W - 2 * P) + '" height="' + (Hh - 2 * P) + '"/></clipPath></defs>';
+    out += '<rect x="' + P + '" y="' + P + '" width="' + (W - 2 * P) + '" height="' + (Hh - 2 * P) + '" fill="#fff"/>';
+    var i, v, lbl = o.xetikett || function (x) { return String(x).replace('-', '−'); };
+    var nx = Math.round((x1 - x0) / xs), ny = Math.round((y1 - y0) / ys);
+    var everyX = nx > 16 ? 2 : 1, everyY = ny > 14 ? 2 : 1;
+    for (i = 0; i <= nx; i++) { v = x0 + i * xs; out += '<line x1="' + r(sx(v)) + '" y1="' + P + '" x2="' + r(sx(v)) + '" y2="' + (Hh - P) + '" stroke="#E6E6DF" stroke-width="1"/>'; }
+    for (i = 0; i <= ny; i++) { v = y0 + i * ys; out += '<line x1="' + P + '" y1="' + r(sy(v)) + '" x2="' + (W - P) + '" y2="' + r(sy(v)) + '" stroke="#E6E6DF" stroke-width="1"/>'; }
+    var ax = (y0 <= 0 && y1 >= 0) ? sy(0) : Hh - P, ay = (x0 <= 0 && x1 >= 0) ? sx(0) : P;
+    out += '<line x1="' + P + '" y1="' + r(ax) + '" x2="' + (W - P + 10) + '" y2="' + r(ax) + '" stroke="#16181D" stroke-width="1.5"/>';
+    out += '<line x1="' + r(ay) + '" y1="' + (Hh - P) + '" x2="' + r(ay) + '" y2="' + (P - 10) + '" stroke="#16181D" stroke-width="1.5"/>';
+    out += '<path d="M' + (W - P + 10) + ' ' + r(ax) + ' l-8 -4 v8 z" fill="#16181D"/><path d="M' + r(ay) + ' ' + (P - 10) + ' l-4 8 h8 z" fill="#16181D"/>';
+    out += '<text x="' + (W - P + 6) + '" y="' + r(ax + 18) + '" font-size="14" font-style="italic" fill="#16181D">' + (o.namnX || 'x') + '</text>';
+    out += '<text x="' + r(ay + 8) + '" y="' + (P - 6) + '" font-size="14" font-style="italic" fill="#16181D">' + (o.namnY || 'y') + '</text>';
+    for (i = 0; i <= nx; i++) { v = x0 + i * xs; if (Math.abs(v) < 1e-9 || i % everyX) continue; out += '<text x="' + r(sx(v)) + '" y="' + r(Math.min(ax + 16, Hh - 6)) + '" font-size="12" text-anchor="middle" fill="#555A64">' + lbl(H.round(v, 6)) + '</text>'; }
+    for (i = 0; i <= ny; i++) { v = y0 + i * ys; if (Math.abs(v) < 1e-9 || i % everyY) continue; out += '<text x="' + r(Math.max(ay - 6, 26)) + '" y="' + r(sy(v) + 4) + '" font-size="12" text-anchor="end" fill="#555A64">' + String(H.round(v, 6)).replace('-', '−').replace('.', ',') + '</text>'; }
+    if (x0 <= 0 && x1 >= 0 && y0 <= 0 && y1 >= 0) out += '<text x="' + r(sx(0) - 6) + '" y="' + r(sy(0) + 16) + '" font-size="12" text-anchor="end" fill="#555A64">0</text>';
+    var cols = ['#1F3FD1', '#D9480F', '#2E9E4F'];
+    (o.kurvor || []).forEach(function (k, j) {
+      var pts = [], N = 400, prev = null;
+      for (i = 0; i <= N; i++) {
+        var x = x0 + (x1 - x0) * i / N, y = k.f(x);
+        if (!isFinite(y) || y > y1 + (y1 - y0) || y < y0 - (y1 - y0)) { prev = null; continue; }
+        pts.push((prev === null ? 'M' : 'L') + r(sx(x)) + ' ' + r(sy(y))); prev = y;
+      }
+      out += '<path d="' + pts.join(' ') + '" fill="none" stroke="' + (k.farg || cols[j % 3]) + '" stroke-width="' + (k.streck ? 2 : 3) + '"' + (k.streck ? ' stroke-dasharray="7 5"' : '') + ' clip-path="url(#' + id + ')" stroke-linecap="round"/>';
+      if (k.namn) {
+        var lx = k.namnX != null ? k.namnX : x1 - (x1 - x0) * 0.08, ly = k.f(lx);
+        if (isFinite(ly) && ly < y1 && ly > y0) out += '<text x="' + r(sx(lx) + 6) + '" y="' + r(sy(ly) - 8) + '" font-size="15" font-style="italic" font-weight="600" fill="' + (k.farg || cols[j % 3]) + '">' + k.namn + '</text>';
+      }
+    });
+    (o.punkter || []).forEach(function (p) { out += '<circle cx="' + r(sx(p[0])) + '" cy="' + r(sy(p[1])) + '" r="4.5" fill="#16181D"/>'; });
+    return '<div class="pl-graf">' + out + '</svg></div>';
+  };
+
+  // "Hitta felet": en elevlösning där exakt ett steg är fel. felIndex räknas från 0.
+  H.felet = function (uppgift, steps, felIndex, forklaring, rattLosning) {
+    return {
+      typ: 'felet', ordnad: true,
+      q: 'En elev löste uppgiften: ' + uppgift + '<div class="pl-elev">' + H.steg(steps) + '</div>I vilket steg blev det fel?',
+      val: steps.map(function (_, i) { return 'Steg ' + (i + 1); }), ratt: felIndex,
+      tips: 'Kontrollera stegen ett i taget. Stämmer varje steg med det som stod i steget innan?',
+      losning: '<p>Felet är i steg ' + (felIndex + 1) + '. ' + forklaring + '</p>' + (rattLosning ? '<p style="margin-top:8px">Rätt lösning:</p>' + rattLosning : '')
+    };
+  };
   H.steg = function (arr) { return '<ol>' + arr.map(function (s) { return '<li>' + s + '</li>'; }).join('') + '</ol>'; };
 
   /* ---------- registrering ---------- */
   Plugga.kurs = function (k) { Plugga.kurser.push(k); };
+  // lägg till uppgifter i ett befintligt moment, t.ex. Plugga.lagg('ma4/komplexa-tal/polar-form', [fn])
+  Plugga.lagg = function (path, uppg) {
+    var p = path.split('/'), m = findMoment(findArea(findCourse(p[0]), p[1]), p[2]);
+    if (!m) throw new Error('Okänt moment: ' + path);
+    m.uppg = m.uppg.concat(uppg);
+  };
   function findCourse(id) { return Plugga.kurser.filter(function (k) { return k.id === id; })[0]; }
   function findArea(k, id) { return k && k.omraden.filter(function (o) { return o.id === id; })[0]; }
   function findMoment(o, id) { return o && o.moment.filter(function (m) { return m.id === id; })[0]; }
@@ -230,10 +291,27 @@
       });
       html += '</div></div>';
     });
+    html += npBlock();
     html += '<p class="muted" style="font-size:14px;max-width:760px">Innehållet följer Skolverkets centrala innehåll för matematik i årskurs 7–9 (Lgr22) och gymnasiets kurser Matematik 1c–5. Går du a- eller b-spåret finns det mesta av ditt innehåll också här. Dina framsteg sparas bara i den här webbläsaren.</p>';
     html += '</div></section>';
     root.innerHTML = html;
     wireSearch();
+  }
+
+  // Gamla nationella prov: länkar till de officiella sidorna (PRIM-gruppen, Stockholms universitet)
+  var NP = [
+    { id: 'ak9', t: 'Årskurs 9', d: 'Frisläppta nationella prov i matematik för åk 9, med bedömningsanvisningar.', href: 'https://www.su.se/enheter/prim-gruppen/nationella-prov/arskurs-9' },
+    { id: 'ma1', t: 'Matematik 1', d: 'Frisläppta prov för kurs 1a, 1b och 1c, med bedömningsanvisningar.', href: 'https://www.su.se/enheter/prim-gruppen/nationella-prov/niva-1-kurs-1' }
+  ];
+  function npBlock() {
+    var html = '<div class="pl-group" id="pl-np"><h3>Gamla nationella prov</h3>' +
+      '<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(250px,1fr))">';
+    NP.forEach(function (n) {
+      html += '<a class="card pl-np" href="' + n.href + '" target="_blank" rel="noopener"><span class="display" style="font-size:22px">' + esc(n.t) + '</span>' +
+        '<span class="muted" style="font-size:15px">' + esc(n.d) + '</span><span class="pl-np-link">Öppna proven ↗</span></a>';
+    });
+    html += '</div><p class="muted" style="font-size:14px;margin-top:12px;max-width:760px">Proven publiceras av PRIM-gruppen vid Stockholms universitet. Tips: gör provet på tid, rätta själv med bedömningsanvisningarna och öva sedan på momenten du tappade poäng på här i pluggverktyget.</p></div>';
+    return html;
   }
 
   function viewCourse(k) {
@@ -249,7 +327,10 @@
         '<span class="muted" style="font-size:15px">' + esc(o.beskr) + '</span>' +
         '<span class="pl-meta"><span class="pl-tag' + (s.done === s.total ? ' done' : '') + '">' + s.done + '/' + s.total + ' klara</span>' + bar(s) + '</span></a>';
     });
-    html += '</div></div></section>';
+    html += '</div>';
+    var np = NP.filter(function (n) { return n.id === k.id; })[0];
+    if (np) html += '<p style="font-size:15px">Inför provet: <a href="' + np.href + '" target="_blank" rel="noopener">gamla nationella prov för ' + esc(np.t) + ' ↗</a></p>';
+    html += '</div></section>';
     root.innerHTML = html;
     wireSearch();
   }
@@ -284,24 +365,28 @@
       o.moment.map(function (mm) {
         return '<li><a class="' + (mm === m ? 'on' : '') + '" href="#plugga/' + k.id + '/' + o.id + '/' + mm.id + '"><span>' + esc(mm.namn) + '</span>' + (isDone(k, o, mm) ? '<span class="pl-check" aria-label="klar">✓</span>' : '') + '</a></li>';
       }).join('') + '</ul></div>' +
-      '<div class="aside" style="flex:none;gap:12px;padding:24px"><span class="display" style="font-size:20px">Vill du ha hjälp på riktigt?</span><span class="muted" style="font-size:15px">Vi kan gå igenom ' + esc(m.namn.toLowerCase()) + ' tillsammans. Första lektionen är gratis.</span><a class="btn btn-p btn-block" href="#intro">Boka gratis introlektion</a></div>' +
+      '<div class="pl-help"><span>Vill du gå igenom ' + esc(m.namn.toLowerCase()) + ' med någon? Första lektionen är gratis.</span> <a href="#intro">Läs om introlektionen</a></div>' +
       '</aside></div></div></section>';
     root.innerHTML = html;
-    current = { k: k, o: o, m: m, idx: 0, streak: 0, num: 0 };
-    nextTask();
+    if (current.obs) current.obs.disconnect();
+    current = { k: k, o: o, m: m, streak: 0, num: 0, queue: [] };
+    startTasks();
   }
 
-  /* ---------- uppgifter ---------- */
+  /* ---------- uppgifter ----------
+   * Uppgifterna visas som en lång lista med kort. Ordningen slumpas vid varje besök,
+   * och fler kort laddas när man scrollar ner (eller trycker på "Fler uppgifter"). */
+  var FORSTA = 5, PER_LADDNING = 5;
+
   function makeTask() {
     var list = current.m.uppg, item;
-    if (current.idx < list.length) { item = list[current.idx]; }
+    if (current.queue.length) item = current.queue.shift();
     else {
       var gens = list.filter(function (x) { return typeof x === 'function'; });
-      item = gens.length ? H.pick(gens) : list[current.idx % list.length];
+      item = gens.length ? H.pick(gens) : H.pick(list);
     }
-    current.idx++;
     var t = typeof item === 'function' ? item(H) : item;
-    if (t.val) {
+    if (t.val && !t.ordnad) {
       // blanda svarsalternativen så att rätt svar inte alltid står på samma plats
       var order = H.shuffle(t.val.map(function (_, i) { return i; }));
       var copy = {}; for (var key in t) copy[key] = t[key];
@@ -312,50 +397,155 @@
     return t;
   }
 
-  function nextTask() {
-    var t = makeTask();
-    current.task = t; current.num++; current.wrong = 0; current.revealed = false; current.solved = false; current.sel = null;
+  function startTasks() {
+    // varje uppgift i listan kommer en gång i slumpad ordning, sedan slumpas nya varianter
+    current.queue = H.shuffle(current.m.uppg.slice());
+    current.num = 0;
     var wrap = document.getElementById('pl-task-wrap');
-    var inputs = '';
+    wrap.innerHTML = '<div class="pl-tasks-head"><span class="display" style="font-size:24px">Träna</span><span class="pl-streak" id="pl-streak" hidden></span></div>' +
+      '<div id="pl-tasks" class="pl-tasks"></div>' +
+      '<button type="button" class="btn btn-g" id="pl-more" style="align-self:center">Fler uppgifter ↓</button>' +
+      '<p class="muted" style="font-size:14px;text-align:center">Uppgifterna slumpas om varje gång du går in här, så det tar aldrig slut.</p>';
+    document.getElementById('pl-more').onclick = function () { addTasks(PER_LADDNING); };
+    addTasks(FORSTA);
+    if (window.IntersectionObserver) {
+      if (current.obs) current.obs.disconnect();
+      current.obs = new IntersectionObserver(function (es) {
+        if (es[0].isIntersecting && current.num < 60) addTasks(PER_LADDNING);
+      }, { rootMargin: '300px' });
+      current.obs.observe(document.getElementById('pl-more'));
+    }
+  }
+
+  function addTasks(n) {
+    var box = document.getElementById('pl-tasks');
+    if (!box) return;
+    for (var i = 0; i < n; i++) box.appendChild(taskCard(makeTask(), ++current.num));
+  }
+
+  function setStreak() {
+    var el = document.getElementById('pl-streak');
+    if (!el) return;
+    el.hidden = current.streak < 2;
+    el.textContent = current.streak + ' rätt i rad';
+  }
+
+  function taskCard(t, nr) {
+    var st = { wrong: 0, revealed: false, solved: false, sel: null };
+    var card = document.createElement('div');
+    card.className = 'pl-task';
+    var inputs;
     if (t.val) {
-      inputs = '<div class="pl-mc" role="radiogroup" aria-label="Svarsalternativ">' + t.val.map(function (v, i) {
-        return '<button type="button" class="pl-opt" role="radio" aria-checked="false" data-i="' + i + '"><span class="k">' + 'ABCDEF'[i] + '</span><span>' + tx(v) + '</span></button>';
+      inputs = '<div class="pl-mc' + (t.ordnad ? ' row' : '') + '" role="radiogroup" aria-label="Svarsalternativ">' + t.val.map(function (v, i) {
+        return '<button type="button" class="pl-opt" role="radio" aria-checked="false" data-i="' + i + '">' + (t.ordnad ? '' : '<span class="k">' + 'ABCDEF'[i] + '</span>') + '<span>' + tx(v) + '</span></button>';
       }).join('') + '</div>';
     } else {
       inputs = '<div class="pl-fields">' + t.svar.map(function (f, i) {
-        var id = 'pl-in-' + i;
-        return '<label class="pl-field" for="' + id + '"><span>' + tx(f.etikett || '') + '</span><input id="' + id + '" type="text" inputmode="text" autocomplete="off" spellcheck="false" aria-label="Svar ' + (i + 1) + '">' + (f.efter ? '<span>' + tx(f.efter) + '</span>' : '') + '</label>';
+        var id = 'pl-in-' + nr + '-' + i;
+        return '<label class="pl-field" for="' + id + '"><span>' + tx(f.etikett || '') + '</span><input id="' + id + '" type="text" inputmode="text" autocomplete="off" spellcheck="false" aria-label="Svar ' + (i + 1) + ' på uppgift ' + nr + '">' + (f.efter ? '<span>' + tx(f.efter) + '</span>' : '') + '</label>';
       }).join('') + '</div>' +
       '<span class="pl-format">' + tx(t.format || 'Svara med ett tal. Bråk som 3/4 och decimaltal som 0,75 går bra.') + '</span>';
     }
-    wrap.innerHTML = '<div class="pl-task" id="pl-task">' +
-      '<div class="pl-task-head"><span class="display">Uppgift ' + current.num + '</span>' +
-      (current.streak >= 2 ? '<span class="pl-streak">' + current.streak + ' rätt i rad</span>' : '') + '</div>' +
-      '<div class="pl-q">' + tx(t.q) + '</div>' + inputs +
-      '<div class="pl-feedback" id="pl-fb" role="status" aria-live="polite"></div>' +
-      '<div class="pl-actions"><button type="button" class="btn btn-p btn-sm" id="pl-check">Svara</button>' +
-      '<button type="button" class="btn btn-g btn-sm" id="pl-tip">Visa tips</button>' +
-      '<button type="button" class="btn btn-g btn-sm" id="pl-sol">Visa lösning</button>' +
-      '<button type="button" class="btn btn-g btn-sm" id="pl-next" style="margin-left:auto">Ny uppgift →</button></div>' +
-      '<div id="pl-extra" style="display:flex;flex-direction:column;gap:12px"></div></div>';
+    card.innerHTML = '<div class="pl-task-head"><span class="display">Uppgift ' + nr + '</span>' +
+      (t.typ === 'felet' ? '<span class="pl-tag felet">Hitta felet</span>' : '') + (t.graf ? '<span class="pl-tag graf">Graf</span>' : '') + '</div>' +
+      '<div class="pl-q">' + tx(t.q, t.typ === 'felet') + '</div>' + inputs +
+      '<div class="pl-feedback" role="status" aria-live="polite"></div>' +
+      '<div class="pl-actions">' + (t.val ? '' : '<button type="button" class="btn btn-p btn-sm" data-a="svara">Svara</button>') +
+      '<button type="button" class="btn btn-g btn-sm" data-a="tips">Visa tips</button>' +
+      '<button type="button" class="btn btn-g btn-sm" data-a="losning">Visa lösning</button></div>' +
+      '<div class="pl-extra"></div>';
 
-    document.getElementById('pl-check').onclick = submit;
-    document.getElementById('pl-tip').onclick = showTip;
-    document.getElementById('pl-sol').onclick = showSol;
-    document.getElementById('pl-next').onclick = function () { nextTask(); document.getElementById('pl-task').scrollIntoView({ behavior: 'smooth', block: 'nearest' }); };
-    wrap.querySelectorAll('.pl-field input').forEach(function (inp) {
+    var fb = card.querySelector('.pl-feedback'), extra = card.querySelector('.pl-extra');
+    var q = function (sel) { return card.querySelector(sel); };
+
+    function finish() {
+      st.solved = true;
+      var b = q('[data-a="svara"]'); if (b) { b.disabled = true; b.classList.remove('btn-p'); b.classList.add('btn-g'); }
+      card.querySelectorAll('.pl-field input').forEach(function (x) { x.readOnly = true; });
+    }
+
+    function submit() {
+      if (st.solved) return;
+      var ok, res;
+      if (t.val) {
+        if (st.sel == null) return;
+        ok = st.sel === t.ratt;
+        var btn = q('.pl-opt[data-i="' + st.sel + '"]');
+        btn.classList.remove('sel'); btn.classList.add(ok ? 'ok' : 'bad');
+      } else {
+        var ins = card.querySelectorAll('.pl-field input');
+        var vals = Array.prototype.map.call(ins, function (x) { return x.value; });
+        if (vals.some(function (v) { return v.trim() === ''; })) { fb.className = 'pl-feedback'; fb.textContent = 'Fyll i ' + (ins.length > 1 ? 'alla rutor' : 'ditt svar') + ' först.'; return; }
+        if (vals.some(function (v) { return isNaN(parse(v)); })) { fb.className = 'pl-feedback bad'; fb.textContent = 'Det där kunde jag inte läsa som ett tal. Skriv t.ex. 12, −3, 0,5 eller 3/4.'; return; }
+        res = check(t, vals); ok = res.ok;
+        ins.forEach(function (x, i) { x.classList.remove('ok', 'bad'); x.classList.add(res.per[i] ? 'ok' : 'bad'); });
+      }
+      card.classList.remove('ok', 'bad'); void card.offsetWidth;
+      if (ok) {
+        finish();
+        card.classList.add('ok');
+        fb.className = 'pl-feedback ok';
+        fb.innerHTML = '<span class="pl-badge">' + ICON_OK + '</span><span>' + H.pick(PRAISE) + '</span>';
+        burst(card);
+        current.streak++; setStreak();
+        var key = mkey(current.k, current.o, current.m);
+        progress[key] = (progress[key] || 0) + 1; save();
+        if (!q('.pl-reveal.sol')) {
+          var cmp = document.createElement('button');
+          cmp.type = 'button'; cmp.className = 'btn btn-g btn-sm'; cmp.style.alignSelf = 'flex-start';
+          cmp.textContent = 'Jämför med lösningen';
+          cmp.onclick = function () { cmp.remove(); showSol(); };
+          extra.appendChild(cmp);
+        }
+      } else {
+        st.wrong++; current.streak = 0; setStreak();
+        card.classList.add('bad');
+        fb.className = 'pl-feedback bad';
+        var msg = st.wrong === 1 ? 'Inte riktigt. Försök igen, eller ta ett tips.' : 'Fortfarande fel. Kolla tipset eller visa hela lösningen.';
+        if (!t.val && res && t.svar.length > 1 && res.per.some(Boolean)) msg = 'Delvis rätt, de gröna rutorna stämmer. ' + msg;
+        fb.innerHTML = '<span class="pl-badge">' + ICON_BAD + '</span><span>' + msg + '</span>';
+      }
+    }
+
+    function showTip() {
+      if (q('.pl-reveal.tip')) return;
+      st.revealed = true;
+      var d = document.createElement('div');
+      d.className = 'pl-reveal tip';
+      d.innerHTML = '<span class="lbl">Tips</span>' + tx(t.tips || 'Gå tillbaka till teorin ovanför och leta efter ett liknande exempel.', true);
+      extra.insertBefore(d, extra.firstChild);
+    }
+
+    function showSol() {
+      if (q('.pl-reveal.sol')) return;
+      var d = document.createElement('div');
+      d.className = 'pl-reveal sol';
+      d.innerHTML = '<span class="lbl">Lösning</span>' + tx(t.losning, true) + (t.val ? '<p style="margin-top:8px"><b>Rätt svar: ' + (t.ordnad ? tx(t.val[t.ratt]) : 'ABCDEF'[t.ratt]) + '</b></p>' : '');
+      extra.appendChild(d);
+      if (!st.solved) {
+        current.streak = 0; setStreak();
+        if (t.val) { var b = q('.pl-opt[data-i="' + t.ratt + '"]'); if (b) b.classList.add('ok'); }
+        finish();
+      }
+    }
+
+    var sb = q('[data-a="svara"]'); if (sb) sb.onclick = submit;
+    q('[data-a="tips"]').onclick = showTip;
+    q('[data-a="losning"]').onclick = showSol;
+    card.querySelectorAll('.pl-field input').forEach(function (inp) {
       inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); submit(); } });
       inp.addEventListener('input', function () { inp.classList.remove('ok', 'bad'); });
     });
-    wrap.querySelectorAll('.pl-opt').forEach(function (b) {
+    card.querySelectorAll('.pl-opt').forEach(function (b) {
       b.onclick = function () {
-        if (current.solved) return;
-        wrap.querySelectorAll('.pl-opt').forEach(function (x) { x.classList.remove('sel', 'bad'); x.setAttribute('aria-checked', 'false'); });
+        if (st.solved) return;
+        card.querySelectorAll('.pl-opt').forEach(function (x) { x.classList.remove('sel', 'bad'); x.setAttribute('aria-checked', 'false'); });
         b.classList.add('sel'); b.setAttribute('aria-checked', 'true');
-        current.sel = +b.getAttribute('data-i');
+        st.sel = +b.getAttribute('data-i');
         submit();
       };
     });
+    return card;
   }
 
   function burst(el) {
@@ -375,89 +565,7 @@
     setTimeout(function () { b.remove(); }, 1000);
   }
 
-  var PRAISE = ['Rätt! Snyggt jobbat.', 'Helt rätt!', 'Rätt – du har koll på det här.', 'Precis! Fortsätt så.', 'Rätt svar!'];
-
-  function submit() {
-    var t = current.task, card = document.getElementById('pl-task'), fb = document.getElementById('pl-fb');
-    if (current.solved) return;
-    var ok, res;
-    if (t.val) {
-      if (current.sel == null) { fb.className = 'pl-feedback'; fb.textContent = 'Välj ett alternativ.'; return; }
-      ok = current.sel === t.ratt;
-      var btn = card.querySelector('.pl-opt[data-i="' + current.sel + '"]');
-      btn.classList.remove('sel'); btn.classList.add(ok ? 'ok' : 'bad');
-    } else {
-      var ins = card.querySelectorAll('.pl-field input');
-      var vals = Array.prototype.map.call(ins, function (x) { return x.value; });
-      if (vals.some(function (v) { return v.trim() === ''; })) { fb.className = 'pl-feedback'; fb.textContent = 'Fyll i ' + (ins.length > 1 ? 'alla rutor' : 'ditt svar') + ' först.'; return; }
-      var bad = vals.filter(function (v) { return isNaN(parse(v)); }).length;
-      if (bad) { fb.className = 'pl-feedback bad'; fb.innerHTML = 'Det där kunde jag inte läsa som ett tal. Skriv t.ex. 12, −3, 0,5 eller 3/4.'; return; }
-      res = check(t, vals); ok = res.ok;
-      ins.forEach(function (x, i) { x.classList.remove('ok', 'bad'); x.classList.add(res.per[i] ? 'ok' : 'bad'); });
-    }
-    card.classList.remove('ok', 'bad'); void card.offsetWidth;
-    if (ok) {
-      current.solved = true;
-      card.classList.add('ok');
-      fb.className = 'pl-feedback ok';
-      fb.innerHTML = '<span class="pl-badge">' + ICON_OK + '</span><span>' + H.pick(PRAISE) + (current.revealed ? ' (Tipset räknas, lösningen gör det inte.)' : '') + '</span>';
-      burst(card);
-      current.streak++;
-      var key = mkey(current.k, current.o, current.m);
-      progress[key] = (progress[key] || 0) + 1; save();
-      var nb = document.getElementById('pl-next'); nb.classList.remove('btn-g'); nb.classList.add('btn-p'); nb.focus({ preventScroll: true });
-      var cb = document.getElementById('pl-check'); cb.classList.remove('btn-p'); cb.classList.add('btn-g'); cb.disabled = true;
-      if (!document.getElementById('pl-solbox')) {
-        var x = document.createElement('div');
-        x.innerHTML = '<button type="button" class="btn btn-g btn-sm" style="align-self:flex-start">Jämför med min lösning</button>';
-        x.firstChild.onclick = function () { x.remove(); showSol(true); };
-        document.getElementById('pl-extra').appendChild(x.firstChild);
-      }
-    } else {
-      current.wrong++; current.streak = 0;
-      card.classList.add('bad');
-      fb.className = 'pl-feedback bad';
-      var msg = current.wrong === 1 ? 'Inte riktigt. Försök igen, eller ta ett tips.' : 'Fortfarande fel. Kolla tipset eller visa hela lösningen.';
-      if (!t.val && res && t.svar.length > 1 && res.per.some(Boolean)) msg = 'Delvis rätt – de gröna rutorna stämmer. ' + msg;
-      fb.innerHTML = '<span class="pl-badge">' + ICON_BAD + '</span><span>' + msg + '</span>';
-      if (current.wrong === 2) nudge();
-    }
-  }
-
-  function nudge() {
-    if (document.getElementById('pl-nudge')) return;
-    var d = document.createElement('div');
-    d.className = 'pl-nudge'; d.id = 'pl-nudge';
-    d.innerHTML = '<span>Kört fast? Det är precis sånt vi löser på en lektion.</span><a class="btn btn-p btn-sm" href="#intro">Boka gratis introlektion</a>';
-    document.getElementById('pl-extra').appendChild(d);
-  }
-
-  function showTip() {
-    if (document.getElementById('pl-tipbox')) return;
-    current.revealed = true;
-    var d = document.createElement('div');
-    d.className = 'pl-reveal tip'; d.id = 'pl-tipbox';
-    d.innerHTML = '<span class="lbl">Tips</span>' + tx(current.task.tips || 'Gå tillbaka till teorin ovanför och leta efter ett liknande exempel.', true);
-    var ex = document.getElementById('pl-extra'); ex.insertBefore(d, ex.firstChild);
-  }
-
-  function showSol(afterRight) {
-    if (document.getElementById('pl-solbox')) return;
-    var t = current.task;
-    var d = document.createElement('div');
-    d.className = 'pl-reveal sol'; d.id = 'pl-solbox';
-    d.innerHTML = '<span class="lbl">Lösning</span>' + tx(t.losning, true) + (t.val ? '<p style="margin-top:8px"><b>Rätt svar: ' + 'ABCDEF'[t.ratt] + '</b></p>' : '');
-    document.getElementById('pl-extra').appendChild(d);
-    if (afterRight !== true && !current.solved) {
-      current.solved = true; current.streak = 0;
-      var card = document.getElementById('pl-task');
-      if (t.val) {
-        var b = card.querySelector('.pl-opt[data-i="' + t.ratt + '"]'); if (b) b.classList.add('ok');
-      }
-      var cb = document.getElementById('pl-check'); cb.disabled = true; cb.classList.remove('btn-p'); cb.classList.add('btn-g');
-      var nb = document.getElementById('pl-next'); nb.classList.remove('btn-g'); nb.classList.add('btn-p');
-    }
-  }
+  var PRAISE = ['Rätt! Snyggt jobbat.', 'Helt rätt!', 'Rätt, du har koll på det här.', 'Precis! Fortsätt så.', 'Rätt svar!'];
 
   /* ---------- routing ---------- */
   Plugga.render = function (parts) {

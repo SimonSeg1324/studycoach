@@ -107,3 +107,21 @@ a.card:hover{color:var(--ink)}
   .pl-side{position:static}
   .pl-field input{width:110px}
 }
+
+/* uppgiftslista */
+#pl-task-wrap{display:flex;flex-direction:column;gap:18px}
+.pl-tasks{display:flex;flex-direction:column;gap:18px}
+.pl-tasks-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:8px}
+.pl-task{animation:fadeUp .45s cubic-bezier(.2,.7,.2,1) both}
+.pl-tag.felet{background:#FFF1E6;color:#8A3B00}
+.pl-mc.row{flex-direction:row;flex-wrap:wrap}
+.pl-mc.row .pl-opt{width:auto;flex:1 1 110px;justify-content:center;font-weight:600}
+.pl-elev{margin:12px 0;padding:14px 18px;border-left:3px solid var(--line2);background:#FBFBF8;border-radius:0 12px 12px 0}
+.pl-elev ol{margin:0;padding-left:22px;display:flex;flex-direction:column;gap:6px}
+.pl-help{font-size:14px;color:var(--muted);line-height:1.6;padding:4px 4px}
+.pl-help a{font-weight:600}
+.pl-graf{margin:10px 0 4px;max-width:560px}
+.pl-graf svg{width:100%;height:auto;display:block;border:1px solid var(--line);border-radius:12px;background:#fff}
+.pl-tag.graf{background:#E6F4EA;color:#1D5A26}
+
+.pl-np-link{margin-top:auto;font-weight:600;color:var(--blue,#1F3FD1);font-size:15px}

@@ -12,13 +12,17 @@ const ctx = { window: {}, katex, console, Math, String, Number, JSON, localStora
 ctx.window = ctx;
 vm.createContext(ctx);
 vm.runInContext(fs.readFileSync(path.join(dir, 'plugga.js'), 'utf8'), ctx, { filename: 'plugga.js' });
-const files = fs.readdirSync(path.join(dir, 'innehall')).filter(f => f.endsWith('.js')).sort();
+// samma ordning som i index.html
+const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+const files = [...html.matchAll(/src="plugga\/innehall\/([^"]+\.js)"/g)].map(m => m[1]);
+const onDisk = fs.readdirSync(path.join(dir, 'innehall')).filter(f => f.endsWith('.js'));
+onDisk.forEach(f => { if (!files.includes(f)) { console.log('FEL', f, 'laddas inte i index.html'); process.exitCode = 1; } });
 for (const f of files) vm.runInContext(fs.readFileSync(path.join(dir, 'innehall', f), 'utf8'), ctx, { filename: f });
 
 const P = ctx.Plugga;
 const RUNS = +(process.env.RUNS || 300);
-let errors = 0, tasks = 0, moments = 0;
-function fail(where, msg) { errors++; if (errors < 60) console.log('FEL', where, '-', msg); }
+let errors = 0, tasks = 0, moments = 0, felet = 0;
+function fail(where, msg) { msg = String(msg).replace(/<svg[\s\S]*<\/svg>/g, '[graf]'); errors++; if (errors < 60) console.log('FEL', where, '-', msg); }
 
 function texParts(s) {
   const out = [];
@@ -78,9 +82,10 @@ for (const k of P.kurser) {
             // ett tydligt fel svar ska inte godkännas
             const wrong = t.svar.map(f => asInput(f.v + 1 + Math.abs(f.v)));
             if (P.check(t, wrong).ok) fail(where, 'fel svar godkänns');
-            // extra egen kontroll från uppgiften
-            if (t.kontroll && !t.kontroll()) fail(where, 'egen kontroll misslyckades: ' + t.q);
           }
+          // extra egen kontroll från uppgiften
+          if (t.kontroll && !t.kontroll()) fail(where, 'egen kontroll misslyckades: ' + t.q);
+          if (t.typ === 'felet') felet++;
         }
       });
     }
@@ -91,6 +96,6 @@ const pc = [['3', 3], ['-2,5', -2.5], ['−7/4', -1.75], ['x = 3', 3], ['x1=4', 
 pc.forEach(([s, v]) => { if (Math.abs(P.parse(s) - v) > 1e-12) fail('parse', s + ' gav ' + P.parse(s)); });
 ['abc', '', '3x', '1/'].forEach(s => { if (!isNaN(P.parse(s))) fail('parse', JSON.stringify(s) + ' borde vara ogiltigt'); });
 
-console.log(`${P.kurser.length} kurser, ${moments} moment, ${tasks} uppgiftsvarianter testade.`);
+console.log(`${P.kurser.length} kurser, ${moments} moment, ${tasks} uppgiftsvarianter testade (varav ${felet} "hitta felet").`);
 if (errors) { console.log(errors + ' fel.'); process.exit(1); }
 console.log('Allt OK.');

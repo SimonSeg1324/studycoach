@@ -1,6 +1,7 @@
 (function () {
   var H = Plugga.H, R = H.R, rnd = H.rnd, nz = H.nz, pick = H.pick, num = H.num, par = H.par, frac = H.frac, steg = H.steg;
   var HELTAL = 'Svara med ett heltal.';
+  function ek(k) { return k === 1 ? '' : k === -1 ? '-' : String(k); } // koefficient framför variabel
   var DEG = Math.PI / 180;
   function evalPoly(cs, x) { return cs.reduce(function (acc, c) { return acc * x + c; }, 0); }
   function derivPoly(cs) { var n = cs.length - 1; return cs.slice(0, n).map(function (c, i) { return c * (n - i); }); }
@@ -47,7 +48,7 @@
                 var t = rnd(0, 1);
                 if (t === 0) { var a = nz(-6, 6), s = 2 * a; return { q: R`Beräkna $\displaystyle\lim_{x \to ${a}} \frac{x^2 - ${a * a}}{x ${a < 0 ? '+' : '-'} ${Math.abs(a)}}$.`, svar: [{ v: s }], format: HELTAL, tips: 'Faktorisera täljaren med konjugatregeln.', losning: steg([R`$\frac{x^2 - ${a * a}}{x ${a < 0 ? '+' : '-'} ${Math.abs(a)}} = \frac{(x ${a < 0 ? '-' : '+'} ${Math.abs(a)})(x ${a < 0 ? '+' : '-'} ${Math.abs(a)})}{x ${a < 0 ? '+' : '-'} ${Math.abs(a)}} = x ${a < 0 ? '-' : '+'} ${Math.abs(a)}$`, R`Sätt in $x = ${a}$: $${a} ${a < 0 ? '-' : '+'} ${Math.abs(a)} = ${s}$`]) }; }
                 var p = rnd(1, 9), q = rnd(1, 9), r = nz(-9, 9), u = nz(-9, 9);
-                return { q: R`Beräkna $\displaystyle\lim_{x \to \infty} \frac{${p}x ${r < 0 ? '-' : '+'} ${Math.abs(r)}}{${q}x ${u < 0 ? '-' : '+'} ${Math.abs(u)}}$.`, svar: [{ v: p / q }], format: 'Svara exakt, t.ex. 3/4.', tips: 'Dela täljare och nämnare med x.', losning: steg([R`Dela med $x$: $\frac{${p} ${r < 0 ? '-' : '+'} \frac{${Math.abs(r)}}{x}}{${q} ${u < 0 ? '-' : '+'} \frac{${Math.abs(u)}}{x}}$`, R`När $x \to \infty$ går $\frac{${Math.abs(r)}}{x}$ och $\frac{${Math.abs(u)}}{x}$ mot $0$.`, R`Gränsvärdet är $\frac{${p}}{${q}}${H.gcd(p, q) > 1 || q === 1 ? ' = ' + frac(p, q) : ''}$`]) };
+                return { q: R`Beräkna $\displaystyle\lim_{x \to \infty} \frac{${ek(p)}x ${r < 0 ? '-' : '+'} ${Math.abs(r)}}{${ek(q)}x ${u < 0 ? '-' : '+'} ${Math.abs(u)}}$.`, svar: [{ v: p / q }], format: 'Svara exakt, t.ex. 3/4.', tips: 'Dela täljare och nämnare med x.', losning: steg([R`Dela med $x$: $\frac{${p} ${r < 0 ? '-' : '+'} \frac{${Math.abs(r)}}{x}}{${q} ${u < 0 ? '-' : '+'} \frac{${Math.abs(u)}}{x}}$`, R`När $x \to \infty$ går $\frac{${Math.abs(r)}}{x}$ och $\frac{${Math.abs(u)}}{x}$ mot $0$.`, R`Gränsvärdet är $\frac{${p}}{${q}}${H.gcd(p, q) > 1 || q === 1 ? ' = ' + frac(p, q) : ''}$`]) };
               }
             ]
           }
@@ -89,7 +90,7 @@ $$f'(a) = \lim_{h \to 0} \frac{f(a + h) - f(a)}{h}$$`,
               },
               function () {
                 var t = rnd(0, 2), k = rnd(1, 6), a, s, e, l;
-                if (t === 0) { a = pick([1, 2, 3, 4]); e = R`\frac{${k}}{x}`; s = -k / (a * a); l = [R`$\frac{${k}}{x} = ${k}x^{-1}$, så $f'(x) = -${k}x^{-2} = -\frac{${k}}{x^2}$`, R`$f'(${a}) = -\frac{${k}}{${a * a}}${H.gcd(k, a * a) > 1 ? ' = ' + frac(-k, a * a) : ''}$`]; }
+                if (t === 0) { a = pick([1, 2, 3, 4]); e = R`\frac{${k}}{x}`; s = -k / (a * a); l = [R`$\frac{${k}}{x} = ${ek(k)}x^{-1}$, så $f'(x) = -${ek(k)}x^{-2} = -\frac{${k}}{x^2}$`, a === 1 ? R`$f'(1) = -\frac{${k}}{1} = ${-k}$` : R`$f'(${a}) = -\frac{${k}}{${a * a}}${H.gcd(k, a * a) > 1 ? ' = ' + frac(-k, a * a) : ''}$`]; }
                 else if (t === 1) { a = pick([1, 4, 9, 16, 25]); e = R`${k === 1 ? '' : k}\sqrt{x}`; s = k / (2 * Math.sqrt(a)); l = [R`$${k === 1 ? '' : k}\sqrt{x} = ${k === 1 ? '' : k}x^{1/2}$, så $f'(x) = ${k === 1 ? '' : k + '\\cdot'}\frac{1}{2}x^{-1/2} = \frac{${k}}{2\sqrt{x}}$`, R`$f'(${a}) = \frac{${k}}{2 \cdot ${Math.sqrt(a)}} = ${frac(k, 2 * Math.sqrt(a))}$`]; }
                 else { a = rnd(1, 3); var n = rnd(4, 6); e = R`${k === 1 ? '' : k}x^{${n}}`; s = k * n * Math.pow(a, n - 1); l = [R`$f'(x) = ${k * n}x^{${n - 1}}$`, R`$f'(${a}) = ${k * n} \cdot ${a}^{${n - 1}} = ${s}$`]; }
                 return { q: R`$f(x) = ${e}$. Beräkna $f'(${a})$ exakt.`, svar: [{ v: s }], format: 'Svara exakt, t.ex. −3/4.', tips: 'Skriv om som en potens av x först.', losning: steg(l) };
@@ -104,7 +105,7 @@ $$f'(a) = \lim_{h \to 0} \frac{f(a + h) - f(a)}{h}$$`,
             uppg: [
               function () {
                 var C = nz(-5, 6), k = nz(-4, 5), s = C * k;
-                return { q: R`$f(x) = ${C === 1 ? '' : (C === -1 ? '-' : C)}e^{${k === 1 ? '' : (k === -1 ? '-' : k)}x}$. Beräkna $f'(0)$.`, svar: [{ v: s }], format: HELTAL, tips: R`$(e^{kx})' = ke^{kx}$ och $e^0 = 1$.`, losning: steg([R`$f'(x) = ${C} \cdot ${par(k)} e^{${k}x} = ${s}e^{${k}x}$`, R`$f'(0) = ${s} \cdot e^0 = ${s}$`]) };
+                return { q: R`$f(x) = ${C === 1 ? '' : (C === -1 ? '-' : C)}e^{${k === 1 ? '' : (k === -1 ? '-' : k)}x}$. Beräkna $f'(0)$.`, svar: [{ v: s }], format: HELTAL, tips: R`$(e^{kx})' = ke^{kx}$ och $e^0 = 1$.`, losning: steg([R`$f'(x) = ${C} \cdot ${par(k)} e^{${ek(k)}x} = ${ek(s)}e^{${ek(k)}x}$`, R`$f'(0) = ${s} \cdot e^0 = ${s}$`]) };
               },
               function () {
                 var b = pick([2, 5, 10, 20, 0.5]), x = Math.log(b);
@@ -126,8 +127,8 @@ $$f'(a) = \lim_{h \to 0} \frac{f(a + h) - f(a)}{h}$$`,
           },
           {
             id: 'extrempunkter', namn: 'Extrempunkter och teckentabell', kort: 'Där derivatan är noll.', sok: 'extrempunkt maximipunkt minimipunkt terrasspunkt teckentabell andraderivata',
-            teori: R`<p>I en <b>extrempunkt</b> är tangenten vågrät, alltså $f'(x) = 0$. Undersök sedan vilken sorts punkt det är:</p>
-<ul><li>Med <b>teckentabell</b>: $f'$ byter från $+$ till $-$ ger maximipunkt, från $-$ till $+$ minimipunkt. Inget teckenbyte ger terrasspunkt.</li>
+            teori: R`<p>I en <b>stationär punkt</b> är tangenten vågrät, alltså $f'(x) = 0$. Extrempunkterna (maximi- och minimipunkter) hittar du bland dem. Undersök vilken sorts punkt det är:</p>
+<ul><li>Med <b>teckentabell</b>: $f'$ byter från $+$ till $-$ ger maximipunkt, från $-$ till $+$ minimipunkt. Inget teckenbyte ger terrasspunkt, som inte är en extrempunkt.</li>
 <li>Med <b>andraderivatan</b>: $f''(a) < 0$ ger maximipunkt, $f''(a) > 0$ minimipunkt.</li></ul>
 <div class="pl-example"><span class="lbl">Exempel</span><p>$f(x) = x^3 - 3x$: $f'(x) = 3x^2 - 3 = 0$ ger $x = \pm 1$. $f''(x) = 6x$, så $x = -1$ är en maximipunkt och $x = 1$ en minimipunkt.</p></div>`,
             uppg: [

@@ -53,7 +53,10 @@
                 var b = pick([2, 3, 4, 5, 6]), d = pick([2, 3, 4, 5, 6, 8]);
                 while (d === b) d = pick([2, 3, 4, 5, 6, 8]);
                 var a = rnd(1, b - 1), c = rnd(1, d - 1), minus = Math.random() < 0.4;
-                var g = H.gcd(b, d), n = b * d / g, a2 = a * n / b, c2 = c * n / d, top = minus ? a2 - c2 : a2 + c2;
+                var g = H.gcd(b, d), n = b * d / g, a2 = a * n / b, c2 = c * n / d;
+                if (minus && a2 === c2) minus = false; // undvik svaret 0
+                if (minus && a2 < c2) { var tt = a; a = c; c = tt; tt = b; b = d; d = tt; tt = a2; a2 = c2; c2 = tt; } // undvik negativt svar
+                var top = minus ? a2 - c2 : a2 + c2;
                 var op = minus ? '-' : '+';
                 return {
                   q: R`Beräkna $\dfrac{${a}}{${b}} ${op} \dfrac{${c}}{${d}}$.`, svar: [{ v: top / n }],
@@ -83,6 +86,7 @@
               },
               function () {
                 var x = rnd(1001, 99999) / 1000, d = pick([0, 1, 2]);
+                while (Math.round(x * 1000) % 10 === 0) x = rnd(1001, 99999) / 1000; // tre riktiga decimaler
                 // undvik gränsfall där sista siffran är exakt 5 efteråt pga flyttal
                 var s = Number((Math.round(x * Math.pow(10, d) + 1e-9) / Math.pow(10, d)).toFixed(d));
                 var which = ['heltal', 'en decimal', 'två decimaler'][d];
@@ -215,7 +219,7 @@ $$\text{andelen} = \frac{\text{delen}}{\text{det hela}}$$
                 var t = rnd(0, 2), a, b, s, q, l, tip;
                 if (t === 0) { a = rnd(25, 95); b = rnd(20, 150 - a); s = 180 - a - b; q = R`En triangel har två vinklar som är $${a}^\circ$ och $${b}^\circ$. Hur stor är den tredje vinkeln?`; l = [R`Vinkelsumman i en triangel är $180^\circ$.`, R`$180^\circ - ${a}^\circ - ${b}^\circ = ${s}^\circ$`]; tip = 'Vinkelsumman i en triangel är 180°.'; }
                 else if (t === 1) { a = rnd(20, 160); s = 180 - a; q = R`Två vinklar är sidovinklar. Den ena är $${a}^\circ$. Hur stor är den andra?`; l = [R`Sidovinklar är tillsammans $180^\circ$.`, R`$180^\circ - ${a}^\circ = ${s}^\circ$`]; tip = 'Sidovinklar bildar tillsammans en rak linje.'; }
-                else { a = rnd(60, 120); b = rnd(60, 110); var c = rnd(50, 300 - a - b - 20); s = 360 - a - b - c; if (s <= 10) { c = 60; s = 360 - a - b - c; } q = R`En fyrhörning har vinklarna $${a}^\circ$, $${b}^\circ$ och $${c}^\circ$. Hur stor är den fjärde vinkeln?`; l = [R`Vinkelsumman i en fyrhörning är $360^\circ$.`, R`$360^\circ - ${a}^\circ - ${b}^\circ - ${c}^\circ = ${s}^\circ$`]; tip = 'Vinkelsumman i en fyrhörning är 360°.'; }
+                else { a = rnd(60, 120); b = rnd(60, 110); var c = rnd(Math.max(50, 181 - a - b), Math.min(170, 349 - a - b)); s = 360 - a - b - c; /* alla vinklar under 180° */ q = R`En fyrhörning har vinklarna $${a}^\circ$, $${b}^\circ$ och $${c}^\circ$. Hur stor är den fjärde vinkeln?`; l = [R`Vinkelsumman i en fyrhörning är $360^\circ$.`, R`$360^\circ - ${a}^\circ - ${b}^\circ - ${c}^\circ = ${s}^\circ$`]; tip = 'Vinkelsumman i en fyrhörning är 360°.'; }
                 return { q: q, svar: [{ v: s, efter: R`$^\circ$` }], format: 'Svara med antal grader.', tips: tip, losning: steg(l) };
               }
             ]
@@ -293,8 +297,8 @@ $$P(\text{händelse}) = \frac{\text{antal gynnsamma utfall}}{\text{antal möjlig
             uppg: [
               function () {
                 if (Math.random() < 0.5) {
-                  var r = rnd(1, 8), b = rnd(1, 8), g = rnd(0, 6), tot = r + b + g, col = pick(['röd', 'blå']), fav = col === 'röd' ? r : b;
-                  return { q: R`I en påse finns $${r}$ röda, $${b}$ blå och $${g}$ gröna kulor. Du drar en kula utan att titta. Vad är sannolikheten att den är ${col}?`, svar: [{ etikett: '$P =$', v: fav / tot }], format: 'Svara med ett bråk, t.ex. 3/10, eller ett decimaltal.', tips: 'Hur många kulor finns det totalt?', losning: steg([R`Totalt: $${r} + ${b} + ${g} = ${tot}$ kulor.`, R`Gynnsamma: $${fav}$ ${col === 'röd' ? 'röda' : 'blå'}.`, R`$P = \frac{${fav}}{${tot}}${H.gcd(fav, tot) !== 1 ? ' = ' + frac(fav, tot) : ''}$`]) };
+                  var r = rnd(1, 8), b = rnd(1, 8), g = rnd(1, 6), tot = r + b + g, col = pick(['röd', 'blå']), fav = col === 'röd' ? r : b;
+                  return { q: R`I en påse finns $${r}$ röda, $${b}$ blå och $${g}$ gröna kulor. Du drar en kula utan att titta. Vad är sannolikheten att den är ${col}?`, svar: [{ etikett: '$P =$', v: fav / tot }], format: 'Svara med ett bråk, t.ex. 3/10.', tips: 'Hur många kulor finns det totalt?', losning: steg([R`Totalt: $${r} + ${b} + ${g} = ${tot}$ kulor.`, R`Gynnsamma: $${fav}$ ${col === 'röd' ? 'röda' : 'blå'}.`, R`$P = \frac{${fav}}{${tot}}${H.gcd(fav, tot) !== 1 ? ' = ' + frac(fav, tot) : ''}$`]) };
                 }
                 var opts = [['ett jämnt tal', 3, '2, 4 och 6'], ['en sexa', 1, '6'], ['minst en fyra', 3, '4, 5 och 6'], ['högst en tvåa', 2, '1 och 2'], ['ett tal som är delbart med 3', 2, '3 och 6']];
                 var o = pick(opts);

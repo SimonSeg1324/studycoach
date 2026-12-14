@@ -1,12 +1,14 @@
 (function () {
   var H = Plugga.H, R = H.R, rnd = H.rnd, nz = H.nz, pick = H.pick, num = H.num, par = H.par, frac = H.frac, steg = H.steg;
   var HELTAL = 'Svara med ett heltal.';
+  function ek(k) { return k === 1 ? '' : k === -1 ? '-' : String(k); } // koefficient framför variabel
   var DEG = Math.PI / 180;
 
   // komplexa tal som [re, im] med heltal
   function cadd(a, b) { return [a[0] + b[0], a[1] + b[1]]; }
   function cmul(a, b) { return [a[0] * b[0] - a[1] * b[1], a[0] * b[1] + a[1] * b[0]]; }
   // a + bi i tex
+  function pf(c, k, fn) { var cc = c === 1 ? '' : String(c); return k === 1 ? cc + '\\' + fn + ' x' : '\\frac{' + cc + '\\' + fn + '(' + k + 'x)}{' + k + '}'; } // primitiv funktion c·sin/cos(kx)/k utan ettor
   function cz(z) {
     var re = z[0], im = z[1];
     if (im === 0) return num(re);
@@ -97,7 +99,7 @@ $$z \cdot \bar z = (a + bi)(a - bi) = a^2 + b^2$$
                 };
                 var re = part(it[0][0], false), im = part(it[0][1], true);
                 var z = re && im ? re + (im[0] === '-' ? ' - ' + im.slice(1) : ' + ' + im) : (re || im);
-                return { q: R`Bestäm argumentet för $z = ${z}$. Ange vinkeln i grader mellan $0^\circ$ och $360^\circ$.`, svar: [{ etikett: R`$\arg z =$`, v: it[1], efter: R`$^\circ$` }], format: 'Svara i grader.', tips: 'Rita punkten i det komplexa talplanet. I vilken kvadrant ligger den?', losning: steg([R`Punkten ligger ${it[1] < 90 ? 'i första kvadranten' : it[1] === 90 ? 'på positiva imaginära axeln' : it[1] < 180 ? 'i andra kvadranten' : it[1] === 180 ? 'på negativa reella axeln' : it[1] < 270 ? 'i tredje kvadranten' : it[1] === 270 ? 'på negativa imaginära axeln' : 'i fjärde kvadranten'}.`, R`Jämför med de exakta värdena: $\tan v = \frac{b}{a}$ ger en referensvinkel på ${[30, 150, 210, 330].indexOf(it[1]) !== -1 ? '$30^\\circ$' : [60, 120, 240, 300].indexOf(it[1]) !== -1 ? '$60^\\circ$' : it[1] % 90 === 0 ? '$0^\\circ$ (punkten ligger på en axel)' : '$45^\\circ$'}.`, R`$\arg z = ${it[1]}^\circ$`]) };
+                return { q: R`Bestäm argumentet för $z = ${z}$. Ange vinkeln i grader, $0^\circ \le \arg z < 360^\circ$.`, svar: [{ etikett: R`$\arg z =$`, v: it[1], efter: R`$^\circ$` }], format: 'Svara i grader.', tips: 'Rita punkten i det komplexa talplanet. I vilken kvadrant ligger den?', losning: steg([R`Punkten ligger ${it[1] < 90 ? 'i första kvadranten' : it[1] === 90 ? 'på positiva imaginära axeln' : it[1] < 180 ? 'i andra kvadranten' : it[1] === 180 ? 'på negativa reella axeln' : it[1] < 270 ? 'i tredje kvadranten' : it[1] === 270 ? 'på negativa imaginära axeln' : 'i fjärde kvadranten'}.`, R`Jämför med de exakta värdena: $\tan v = \frac{b}{a}$ ger en referensvinkel på ${[30, 150, 210, 330].indexOf(it[1]) !== -1 ? '$30^\\circ$' : [60, 120, 240, 300].indexOf(it[1]) !== -1 ? '$60^\\circ$' : it[1] % 90 === 0 ? '$0^\\circ$ (punkten ligger på en axel)' : '$45^\\circ$'}.`, R`$\arg z = ${it[1]}^\circ$`]) };
               }
             ]
           },
@@ -114,12 +116,12 @@ $$z = r(\cos v + i \sin v)$$
                 if (div && r1 % r2) r1 = r2 * rnd(1, 3);
                 var r = div ? r1 / r2 : r1 * r2, v = normDeg(div ? v1 - v2 : v1 + v2);
                 var z1 = R`${r1}(\cos ${v1}^\circ + i\sin ${v1}^\circ)`, z2 = R`${r2}(\cos ${v2}^\circ + i\sin ${v2}^\circ)`;
-                return { q: R`$z_1 = ${z1}$ och $z_2 = ${z2}$. Skriv $${div ? '\\dfrac{z_1}{z_2}' : 'z_1 z_2'}$ på polär form. Ange argumentet mellan $0^\circ$ och $360^\circ$.`, svar: [{ etikett: 'Belopp $r =$', v: r }, { etikett: 'Argument $v =$', v: v, efter: R`$^\circ$` }], format: 'Fyll i belopp och argument.', tips: div ? 'Dela beloppen och subtrahera argumenten.' : 'Multiplicera beloppen och addera argumenten.', losning: steg([div ? R`Belopp: $\frac{${r1}}{${r2}} = ${num(r)}$` : R`Belopp: $${r1} \cdot ${r2} = ${r}$`, div ? R`Argument: $${v1}^\circ - ${v2}^\circ = ${v1 - v2}^\circ$${v1 - v2 < 0 ? R`, vilket är samma vinkel som $${v}^\circ$` : ''}` : R`Argument: $${v1}^\circ + ${v2}^\circ = ${v1 + v2}^\circ$${v1 + v2 >= 360 ? R`, vilket är samma vinkel som $${v}^\circ$` : ''}`, R`Svar: $${num(r)}(\cos ${v}^\circ + i \sin ${v}^\circ)$`]) };
+                return { q: R`$z_1 = ${z1}$ och $z_2 = ${z2}$. Skriv $${div ? '\\dfrac{z_1}{z_2}' : 'z_1 z_2'}$ på polär form. Ange argumentet $v$ med $0^\circ \le v < 360^\circ$.`, svar: [{ etikett: 'Belopp $r =$', v: r }, { etikett: 'Argument $v =$', v: v, efter: R`$^\circ$` }], format: 'Fyll i belopp och argument.', tips: div ? 'Dela beloppen och subtrahera argumenten.' : 'Multiplicera beloppen och addera argumenten.', losning: steg([div ? R`Belopp: $\frac{${r1}}{${r2}} = ${num(r)}$` : R`Belopp: $${r1} \cdot ${r2} = ${r}$`, div ? R`Argument: $${v1}^\circ - ${v2}^\circ = ${v1 - v2}^\circ$${v1 - v2 < 0 ? R`, vilket är samma vinkel som $${v}^\circ$` : ''}` : R`Argument: $${v1}^\circ + ${v2}^\circ = ${v1 + v2}^\circ$${v1 + v2 >= 360 ? R`, vilket är samma vinkel som $${v}^\circ$` : ''}`, R`Svar: $${num(r)}(\cos ${v}^\circ + i \sin ${v}^\circ)$`]) };
               },
               function () {
                 var r = rnd(2, 8), v = pick([0, 90, 180, 270, 60, 30, 120, 150]), re, im, l;
                 var c = { 0: [1, 0], 90: [0, 1], 180: [-1, 0], 270: [0, -1] };
-                if (c[v]) { re = r * c[v][0]; im = r * c[v][1]; l = [R`$\cos ${v}^\circ = ${c[v][0]}$ och $\sin ${v}^\circ = ${c[v][1]}$`, R`$z = ${r}(${c[v][0]} + ${c[v][1]}i) = ${cz([re, im])}$`]; }
+                if (c[v]) { re = r * c[v][0]; im = r * c[v][1]; l = [R`$\cos ${v}^\circ = ${c[v][0]}$ och $\sin ${v}^\circ = ${c[v][1]}$`, R`$z = ${r}\left(${cz(c[v])}\right) = ${cz([re, im])}$`]; }
                 else {
                   // välj v så att realdelen eller imaginärdelen blir rationell; fråga efter den delen
                   var co = Math.cos(v * DEG), si = Math.sin(v * DEG);
@@ -174,7 +176,7 @@ $$\big(r(\cos v + i\sin v)\big)^n = r^n(\cos nv + i\sin nv)$$
                 var p2 = -(r2 + r3), q2 = r2 * r3;
                 // (x - r1)(x^2 + p2 x + q2)
                 var cs = [1, p2 - r1, q2 - r1 * p2, -r1 * q2];
-                return { q: R`Ekvationen $${H.poly(cs)} = 0$ har roten $x = ${r1}$. Bestäm de två andra rötterna.`, svar: [{ etikett: '$x_2 =$', v: r2 }, { etikett: '$x_3 =$', v: r3 }], oordnad: true, format: 'Fyll i de två andra rötterna, i valfri ordning.', tips: R`Dividera polynomet med $(x ${r1 < 0 ? '+' : '-'} ${Math.abs(r1)})$.`, losning: steg([R`Polynomdivision med $(x ${r1 < 0 ? '+' : '-'} ${Math.abs(r1)})$ ger kvoten $${H.poly([1, p2, q2])}$.`, R`Lös $${H.poly([1, p2, q2])} = 0$ med pq-formeln eller faktorisering: $(x ${r2 <= 0 ? '+' : '-'} ${Math.abs(r2)})(x ${r3 <= 0 ? '+' : '-'} ${Math.abs(r3)}) = 0$`, R`$x_2 = ${r2}$ och $x_3 = ${r3}$`]), kontroll: function () { var f = function (x) { return ((cs[0] * x + cs[1]) * x + cs[2]) * x + cs[3]; }; return f(r1) === 0 && f(r2) === 0 && f(r3) === 0; } };
+                return { q: R`Ekvationen $${H.poly(cs)} = 0$ har roten $x = ${r1}$. Bestäm de två andra rötterna.`, svar: [{ etikett: '$x_2 =$', v: r2 }, { etikett: '$x_3 =$', v: r3 }], oordnad: true, format: 'Fyll i de två andra rötterna, i valfri ordning.', tips: R`Dividera polynomet med $(x ${r1 < 0 ? '+' : '-'} ${Math.abs(r1)})$.`, losning: steg([R`Polynomdivision med $(x ${r1 < 0 ? '+' : '-'} ${Math.abs(r1)})$ ger kvoten $${H.poly([1, p2, q2])}$.`, R`Lös $${H.poly([1, p2, q2])} = 0$ med pq-formeln eller faktorisering: $${[r2, r3].sort(function (p, q) { return (p === 0 ? -1 : 0) - (q === 0 ? -1 : 0); }).map(function (r) { return r === 0 ? 'x' : '(x ' + (r < 0 ? '+' : '-') + ' ' + Math.abs(r) + ')'; }).join('')} = 0$`, R`$x_2 = ${r2}$ och $x_3 = ${r3}$`]), kontroll: function () { var f = function (x) { return ((cs[0] * x + cs[1]) * x + cs[2]) * x + cs[3]; }; return f(r1) === 0 && f(r2) === 0 && f(r3) === 0; } };
               },
               { q: R`Ekvationen $x^3 + ax^2 + bx + c = 0$ har reella koefficienter och en rot $x = 2 - 3i$. Vilket tal är då säkert också en rot?`, val: ['$2 + 3i$', '$-2 + 3i$', '$-2 - 3i$', '$3 - 2i$'], ratt: 0, tips: 'Tänk på konjugatet.', losning: steg([R`Har en polynomekvation reella koefficienter kommer komplexa rötter i konjugatpar.`, R`Konjugatet till $2 - 3i$ är $2 + 3i$.`]) }
             ]
@@ -229,7 +231,7 @@ $$\big(r(\cos v + i\sin v)\big)^n = r^n(\cos nv + i\sin nv)$$
             id: 'trigonometriska-grafer', namn: 'Trigonometriska grafer', kort: 'Amplitud, period och förskjutning.', sok: 'amplitud period sinuskurva graf',
             teori: R`<p>För kurvan $y = A\sin(kx) + d$ (och likadant för cosinus) gäller:</p>
 <ul><li><b>Amplitud:</b> $|A|$, halva avståndet mellan största och minsta värde.</li>
-<li><b>Period:</b> $\dfrac{360^\circ}{k}$ (eller $\dfrac{2\pi}{k}$ i radianer).</li>
+<li><b>Period:</b> $\dfrac{360^\circ}{|k|}$ (eller $\dfrac{2\pi}{|k|}$ i radianer).</li>
 <li><b>Jämviktslinje:</b> $y = d$. Största värdet är $d + |A|$ och minsta $d - |A|$.</li></ul>`,
             uppg: [
               function () {
@@ -295,7 +297,8 @@ $$\big(f(g(x))\big)' = f'(g(x)) \cdot g'(x)$$
                 if (t === 0) {
                   var n = rnd(1, 3), k = nz(-2, 3);
                   // f(x) = x^n e^{kx}; f'(1) = (n + k) e^k
-                  return { q: R`$f(x) = x^{${n}}e^{${k === 1 ? '' : k === -1 ? '-' : k}x}$. Då är $f'(1) = A e^{${k}}$. Bestäm $A$.`, svar: [{ etikett: '$A =$', v: n + k }], format: HELTAL, tips: R`Produktregeln med $f = x^{${n}}$ och $g = e^{${k}x}$.`, losning: steg([R`$f'(x) = ${n === 1 ? '' : n}x^{${n - 1}}e^{${k}x} + x^{${n}} \cdot ${par(k)}e^{${k}x}$`, R`$f'(1) = ${n}e^{${k}} + ${par(k)}e^{${k}} = ${n + k === 0 ? '0' : (n + k === 1 ? '' : n + k === -1 ? '-' : n + k) + 'e^{' + k + '}'}$`]) };
+                  var xn = n === 1 ? 'x' : 'x^{' + n + '}', xn1 = n === 1 ? '1 \\cdot ' : n === 2 ? '2x' : n + 'x^{' + (n - 1) + '}', ex = 'e^{' + ek(k) + 'x}';
+                  return { q: R`$f(x) = ${xn}${ex}$. Då är $f'(1) = A e^{${k}}$. Bestäm $A$.`, svar: [{ etikett: '$A =$', v: n + k }], format: HELTAL, tips: R`Produktregeln med $f = ${xn}$ och $g = ${ex}$.`, losning: steg([R`$f'(x) = ${xn1}${ex} + ${xn} \cdot ${par(k)}${ex}$`, R`$f'(1) = ${n}e^{${k}} + ${par(k)}e^{${k}} = ${n + k === 0 ? '0' : (n + k === 1 ? '' : n + k === -1 ? '-' : n + k) + 'e^{' + k + '}'}$`]) };
                 }
                 var a = nz(-4, 4), b = nz(-4, 4), x0 = rnd(0, 3);
                 // f(x) = (x + a)/(x + b), f'(x) = (b - a)/(x + b)^2
@@ -319,7 +322,7 @@ $$\big(f(g(x))\big)' = f'(g(x)) \cdot g'(x)$$
               function () {
                 var t = rnd(0, 2), k = nz(-5, 5), a, s, e, l;
                 if (t === 0) { a = pick([1, 2, 4, 5]); e = R`${k === 1 ? '' : k === -1 ? '-' : k}\ln x`; s = k / a; l = [R`$f'(x) = \frac{${k}}{x}$`, R`$f'(${a}) = ${frac(k, a)}$`]; }
-                else if (t === 1) { a = 0; e = R`\sin(${k === 1 ? '' : k === -1 ? '-' : k}x)`; s = k; l = [R`$f'(x) = ${k}\cos(${k}x)$`, R`$f'(0) = ${k} \cdot \cos 0 = ${k}$`]; }
+                else if (t === 1) { a = 0; e = R`\sin(${k === 1 ? '' : k === -1 ? '-' : k}x)`; s = k; l = [R`$f'(x) = ${ek(k)}\cos(${ek(k)}x)$`, R`$f'(0) = ${k} \cdot \cos 0 = ${k}$`]; }
                 else { var kk = rnd(1, 3); k = kk; a = '\\frac{\\pi}{' + (2 * kk) + '}'; e = R`\cos(${kk === 1 ? '' : kk}x)`; s = -kk; l = [R`$f'(x) = -${kk === 1 ? '' : kk}\sin(${kk === 1 ? '' : kk}x)$`, R`$f'\left(${a}\right) = -${kk === 1 ? '' : kk}\sin\frac{\pi}{2} = ${-kk}$`]; }
                 return { q: R`$f(x) = ${e}$. Beräkna $f'\left(${a}\right)$ exakt.`, svar: [{ v: s }], format: 'Svara exakt.', tips: 'Använd tabellen och kedjeregeln.', losning: steg(l) };
               }
@@ -338,8 +341,8 @@ $$\big(f(g(x))\big)' = f'(g(x)) \cdot g'(x)$$
             uppg: [
               function () {
                 var t = rnd(0, 1), k = rnd(1, 4), c = rnd(1, 5);
-                if (t === 0) return { q: R`Beräkna $\displaystyle\int_0^{${k === 1 ? '\\pi' : '\\pi/' + k}} ${c === 1 ? '' : c}\sin(${k === 1 ? '' : k}x)\,dx$ exakt.`, svar: [{ v: 2 * c / k }], format: 'Svara exakt, t.ex. 3/2.', tips: R`En primitiv funktion till $\sin(kx)$ är $-\frac{\cos(kx)}{k}$.`, losning: steg([R`Primitiv funktion: $-\frac{${c}\cos(${k}x)}{${k}}$`, R`Insättning: $-\frac{${c}}{${k}}\left(\cos \pi - \cos 0\right) = -\frac{${c}}{${k}}(-1 - 1) = ${frac(2 * c, k)}$`]) };
-                return { q: R`Beräkna $\displaystyle\int_0^{\pi/${2 * k}} ${c === 1 ? '' : c}\cos(${k === 1 ? '' : k}x)\,dx$ exakt.`, svar: [{ v: c / k }], format: 'Svara exakt, t.ex. 3/2.', tips: R`En primitiv funktion till $\cos(kx)$ är $\frac{\sin(kx)}{k}$.`, losning: steg([R`Primitiv funktion: $\frac{${c}\sin(${k}x)}{${k}}$`, R`Insättning: $\frac{${c}}{${k}}\left(\sin\frac{\pi}{2} - \sin 0\right) = ${frac(c, k)}$`]) };
+                if (t === 0) return { q: R`Beräkna $\displaystyle\int_0^{${k === 1 ? '\\pi' : '\\pi/' + k}} ${c === 1 ? '' : c}\sin(${k === 1 ? '' : k}x)\,dx$ exakt.`, svar: [{ v: 2 * c / k }], format: 'Svara exakt, t.ex. 3/2.', tips: R`En primitiv funktion till $\sin(kx)$ är $-\frac{\cos(kx)}{k}$.`, losning: steg([R`Primitiv funktion: $-${pf(c, k, 'cos')}$`, R`Insättning: $-${frac(c, k)}\left(\cos \pi - \cos 0\right) = -${frac(c, k)}(-1 - 1) = ${frac(2 * c, k)}$`]) };
+                return { q: R`Beräkna $\displaystyle\int_0^{\pi/${2 * k}} ${c === 1 ? '' : c}\cos(${k === 1 ? '' : k}x)\,dx$ exakt.`, svar: [{ v: c / k }], format: 'Svara exakt, t.ex. 3/2.', tips: R`En primitiv funktion till $\cos(kx)$ är $\frac{\sin(kx)}{k}$.`, losning: steg([R`Primitiv funktion: $${pf(c, k, 'sin')}$`, R`Insättning: $${frac(c, k)}\left(\sin\frac{\pi}{2} - \sin 0\right) = ${frac(c, k)}$`]) };
               }
             ]
           },
