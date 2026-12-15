@@ -6,7 +6,7 @@ som rättas direkt.
 
 - Live: https://simonseg1324.github.io/studycoach/
 - Kod: https://github.com/SimonSeg1324/studycoach
-- Omfattning (december 2026): 8 kurser, 97 moment, 97 teoriavsnitt, knappt 5 000 rader egen kod (HTML, CSS, JS och tester).
+- Omfattning (december 2026): 8 kurser, 97 moment, 97 teoriavsnitt, cirka 6 000 rader egen kod (HTML, CSS, JS och tester).
 
 ## Översikt
 
@@ -84,20 +84,34 @@ skapar frågan, så facit och fråga alltid hör ihop.
 `hitta-felet.js` och `grafer.js` laddas efter kursfilerna och lägger till specialuppgifter i
 befintliga moment.
 
+## Nivåer, övningskort och nivåtest
+
+- **Nivåer:** ett moment kan ha `niva = {E, C, A}` (registreras med `Plugga.nivaer`). E är raka standarduppgifter,
+  C baklängesproblem och textuppgifter, A resonemang och flerstegsproblem. Åk 9 har fyra mallar per nivå och moment.
+- **Övningskort:** en uppgift visas i taget. `makeTask()` använder alla mallar i vald nivå innan någon upprepas, och
+  aldrig samma mall två gånger i rad. Tips är en lista med ledtrådar som visas en i taget.
+- **Fastnat-ruta:** efter tre visade lösningar i rad utan eget rätt svar emellan visas en uppmaning att boka en
+  gratis genomgång.
+- **Nivåtest:** `diagItems()` väljer ett moment per område i omgångar (högst 10), en slumpad uppgift ur E- och C-poolen
+  från varje. Rättningen sker först på slutet, och resultatsidan sorterar momenten i "klarade" och "öva mer på".
+- **Mina framsteg:** läser samma `localStorage`-data som momentlistorna; menyknappen visas när det finns data.
+
 ## Flöde: en uppgift
 
 1. Användaren öppnar `#plugga/ma2/algebra/kvadreringsregler`.
 2. `show()` anropar `Plugga.render(['ma2','algebra','kvadreringsregler'])`.
-3. `viewMoment()` ritar teorin och `startTasks()` blandar momentets uppgiftslista.
-4. `makeTask()` tar nästa uppgift; är den en funktion körs den och ger en ny variant.
+3. `viewMoment()` ritar teorin och `startTasks()` visar nivåväljaren och första uppgiften.
+4. `makeTask()` tar nästa mall i vald nivå; är den en funktion körs den och ger en ny variant.
    Flervalsalternativ blandas.
-5. Eleven svarar; `check()` rättar, framsteg sparas i `localStorage` och feedback visas.
+5. Eleven svarar; `check()` rättar, framsteg sparas i `localStorage` och feedback visas. "Ny uppgift" byter kort.
 
 ## Kvalitet och test
 
 - `node tests/plugga.test.js` laddar motorn och allt innehåll i en Node-sandlåda (`vm`), kör
-  varje generator 300 gånger (cirka 47 000 varianter) och kontrollerar att texten inte innehåller
+  varje generator 300 gånger (cirka 79 000 varianter) och kontrollerar att texten inte innehåller
   `undefined`/`NaN`, att all TeX renderas av KaTeX och att facit faktiskt godkänns av `check()`.
+- Testet kräver också minst fyra olika uppgiftstyper per nivå, att nivåtestet blir rätt antal uppgifter spridda över
+  områdena och att varje tips är ifyllt och går att rendera.
 - `node tests/teori.test.js` kontrollerar att teoritexterna renderas och har balanserade HTML-taggar.
 - Manuell kontroll i webbläsare (375/768/1280 px) och Lighthouse före varje release.
 

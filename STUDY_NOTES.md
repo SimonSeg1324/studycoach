@@ -188,8 +188,8 @@ Steg för steg:
 ## 9. Så kan du beskriva projektet
 
 **På CV:t (en rad):** Byggde Studycoach, en webbplats för mattehandledning med ett pluggverktyg
-för åk 7–Matte 5 (97 moment) med slumpgenererade uppgifter, automatisk rättning och
-automatiska tester av tiotusentals uppgiftsvarianter.
+för åk 7–Matte 5 (97 moment) med slumpgenererade uppgifter på tre nivåer (E, C, A), gratis nivåtest med
+resultatanalys, automatisk rättning och automatiska tester av cirka 79 000 uppgiftsvarianter.
 
 **På intervju (30 sekunder):** "Jag ville att mina elever skulle kunna öva mellan lektionerna. Varje
 uppgift är en funktion som slumpar nya tal och räknar ut facit samtidigt, så det finns oändligt
@@ -197,9 +197,85 @@ många varianter. För att lita på det har jag ett test som skapar runt 47 000 
 kontrollerar att varje facit godkänns och att alla formler går att visa. Sidan är statisk och
 publiceras med GitHub Pages, och nu bygger jag vidare mot en version med konton."
 
-## 10. Logg
+## 10. Uppgraderingen: meny, KaTeX, nivåer och nivåtest
+
+### 10.1 Hur vi gjorde om navigationen
+- **Före:** sju länkar i menyn (Hem, Plugga, Om mig, Gratis introlektion, Priser, Frågor, Boka lektion). Det blev trångt, särskilt på mobil.
+- **Nu:** tre vanliga länkar (Hem, Om mig, Priser & boka) och en tydlig **pill** (rundad knapp) för Plugga längst
+  till höger. Sidorna Priser, Frågor, Boka och Introlektion finns kvar, men hör ihop under "Priser & boka".
+- **Hur det fungerar:** i `show()` (routern) finns en liten uppslagstabell, ungefär som en Python-dict:
+  `{ fragor: 'priser', boka: 'priser', intro: 'priser' }`. Den översätter vilken vy som visas till vilket menyval som
+  ska lysa. Introlektion och Frågor ligger också i sidfoten och i hero-knapparna så att inget försvann.
+- **Mina framsteg:** knappen är dold (`hidden`) tills det finns data i `localStorage`. Funktionen `syncNav()` i plugga.js
+  tänder den när första rätta svaret sparas. Det finns ingen inloggning, så "inloggad" betyder här "har börjat plugga i den här webbläsaren".
+- **Mobil:** med CSS-egenskapen `order` flyttas Plugga-pillen upp på samma rad som loggan, och de tre länkarna hamnar på en egen rad under.
+
+### 10.2 Hur KaTeX renderar matte
+- Matte skrivs som text i **TeX**, t.ex. `$\frac{a}{b}$` eller `$x^2$`. Webbläsare kan inte rita sådant själva.
+- **KaTeX** är ett bibliotek som läser TeX-texten, bygger upp en trädstruktur av uttrycket (som när du själv tolkar
+  $(a+b)^2$ som "en potens av en summa") och skickar tillbaka HTML med exakt positionerade tecken i ett matematiskt typsnitt.
+- I koden gör funktionen `Plugga.tx(s)` tre saker: (1) letar med reguljära uttryck upp `$$...$$` (stor formel) och `$...$`
+  (inline), (2) kallar `katex.renderToString(tex)` på varje träff, (3) byter ut träffen mot HTML:en. Resultatet sätts sedan in i sidan.
+- Alla texter går genom `tx()`: teori, frågor, tips, lösningar, svarsalternativ. Därför är ingenting råtext som `x^2`.
+- KaTeX ligger som filer i repot (`plugga/katex/`), inte på ett CDN (en extern server). Det är snabbare, fungerar offline och ingen annan sajt kan ändra det.
+- **Varför KaTeX och inte MathJax?** KaTeX är snabbare och synkront, så sidan hoppar inte medan formler dyker upp.
+
+### 10.3 Hur uppgiftsmotorerna för E, C och A är byggda
+- Varje moment kan ha tre listor: `niva = { E: [...], C: [...], A: [...] }`. Varje element är en **generator**,
+  en funktion som slumpar värden och returnerar en uppgift (fråga, facit, tips, lösning).
+- **De tre nivåerna är olika slags uppgifter, inte samma mall med svårare tal:**
+  - **E:** direkt beräkning. "Beräkna f(3)." "Bestäm variationsbredden."
+  - **C:** baklänges och text. "f(x) = 8, vilket x?" "Variationsbredden är 14 och det minsta talet 8. Vilket är det största?"
+  - **A:** resonemang och flera steg. "Vad händer med variationsbredden om största värdet ökar med 5 och minsta med 2?"
+    (svar: den ökar med 3, och det förklarar man i stället för att räkna med tal).
+- Exempel på en generator (förenklad):
+
+  ```js
+  function () {
+    var p = rnd(2, 9), q = rnd(1, 8);          // slumpa parametrar
+    return { q: `Största värdet ökar med ${p} och minsta med ${q}. Hur ändras variationsbredden?`,
+             svar: [{ v: p - q }],              // facit räknas ur samma p och q
+             tips: ['Variationsbredd är största minus minsta.'], losning: '...' };
+  }
+  ```
+  I Python hade det varit en funktion som returnerar en dict. Skillnaden är bara skrivsättet.
+- **Poolen:** `pool(moment, nivå)` ger listan med generatorer för vald nivå. Gamla uppgifter som fanns före nivåerna räknas som C.
+- **Ny uppgift:** `makeTask()` blandar poolen och tar en i taget. Tar poolen slut blandas den om, och samma mall kommer aldrig
+  två gånger i rad. Därför växlar uppgiftstypen varje gång, och siffrorna slumpas på nytt varje gång en mall används.
+- **Tips i steg:** `tips` är en lista. Knappen visar en ledtråd i taget. Ledtråd 2 hjälper mer än ledtråd 1, men avslöjar inte svaret.
+- **Fastnat:** variabeln `current.stuck` räknar hur många lösningar i rad som visats utan att eleven själv svarat rätt.
+  Vid tre eller fler visas rutan med länken `#boka`. Ett rätt svar nollställer räknaren.
+- **Nivåtestet:** funktionen `diagItems(kurs)` tar ett moment från varje område i omgångar (högst 10 uppgifter) och en
+  slumpad uppgift ur E- och C-poolen. Svaren rättas först på slutet. Resultatsidan delar upp momenten i "klarade" och "öva mer på",
+  med länk till varje moment. Knappen för pluggpaketet (149 kr) är en intresseanmälan via mejl, eftersom det
+  ännu inte finns konton eller betalning.
+- **Testerna** kräver nu minst fyra olika uppgiftstyper per nivå, att varje facit godkänns, att fel svar underkänns,
+  att varje tips går att rendera och att nivåtestet ger rätt antal uppgifter spridda över områdena.
+- **Ärlig begränsning:** testerna visar att facit stämmer med sig självt, inte att uppgiften är matematiskt rätt ställd.
+  Därför granskades ett exempel från varje mall för hand. Nivåerna finns än så länge bara för Åk 9. Övriga kurser använder sina gamla uppgifter.
+
+### 10.4 Två frågor en intervjuare kan ställa
+
+**1. "Hur vet appen att ett svar är rätt, och hur kan du lita på att facit stämmer?"**
+> Varje uppgift är en funktion som slumpar parametrar och räknar ut facit ur samma parametrar, så frågan och facit
+> kan inte komma ur synk. Elevens text tolkas av en funktion som hanterar decimalkomma, bråk och minustecken, och jämförs
+> med facit inom en tolerans. Jag har ett test som skapar ungefär 79 000 varianter och kontrollerar att facit godkänns, att
+> ett tydligt fel svar underkänns och att all matte går att rendera. Testet bevisar inte att en uppgift är matematiskt
+> rätt ställd, så jag gick dessutom igenom ett exempel från varje mall för hand. Det är också något jag skulle automatisera
+> mer med en oberoende lösare om projektet växte.
+
+**2. "Varför ingen backend eller databas, och hur skulle du göra det till en riktig SaaS-tjänst?"**
+> Det var ett medvetet val: sidan är statisk, ligger gratis på GitHub Pages och har inga drifts- eller säkerhetskostnader.
+> Framsteg sparas i webbläsarens `localStorage`, vilket räcker för ett första steg men betyder att de försvinner om man byter enhet.
+> För en SaaS skulle jag lägga till inloggning, en databas för framsteg och köp, ett API mellan frontend och databas, och en
+> betaltjänst. Det är en stor förändring, så jag gör den i en egen gren och låter den live-sidan vara orörd tills det fungerar.
+
+---
+
+## 11. Logg
 
 | Datum | Vad vi gjorde | Varför |
 |---|---|---|
 | 2026-12-15 | Skapade grenen `feat/saas-upgrade`, gick igenom koden, skrev CLAUDE.md, ARCHITECTURE.md och den här filen. Ingen appkod ändrad. | Förbereda SaaS-uppgraderingen utan att röra det som är live. |
 | 2026-12-15 | Anpassade STUDY_NOTES efter min nivå: Python-jämförelser, liknelser och mattekopplingar. | Så att jag kan förklara projektet själv. |
+| 2026-12-15 | Ny meny med Plugga-pill, startsidesektion, ett övningskort i taget med Fastnat-ruta, nivåer E/C/A för Åk 9 (9 moment), gratis nivåtest för alla kurser och Mina framsteg. | Göra Plugga till en tydlig, interaktiv del av sajten, och få en naturlig väg från gratis övning till lektion eller betalpaket. |
