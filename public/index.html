@@ -16,14 +16,19 @@
 <meta property="og:image:alt" content="Studycoach – Matte som faktiskt går att förstå.">
 <meta property="og:locale" content="sv_SE">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Instrument+Sans:wdth,wght@75..100,400..600&display=swap" rel="stylesheet">
+<link rel="preload" href="fonts/instrument-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/instrument-serif-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="vendor/lenis.css">
 <link rel="stylesheet" href="plugga/katex/katex.min.css">
 <link rel="stylesheet" href="plugga/plugga.css">
 <style>
+/* Typsnitten ligger på samma server (public/fonts, latin-delen från Google Fonts, OFL-licens): ingen extra
+   uppkoppling till Google innan texten kan visas. */
+@font-face{font-family:'Instrument Sans';font-style:normal;font-weight:400 600;font-stretch:75% 100%;font-display:swap;src:url(fonts/instrument-sans-latin.woff2) format('woff2')}
+@font-face{font-family:'Instrument Serif';font-style:normal;font-weight:400;font-display:swap;src:url(fonts/instrument-serif-latin.woff2) format('woff2')}
+@font-face{font-family:'Instrument Serif';font-style:italic;font-weight:400;font-display:swap;src:url(fonts/instrument-serif-italic-latin.woff2) format('woff2')}
+/* vendor/lenis.css, inbakad */
+html.lenis,html.lenis body{height:auto}.lenis:not(.lenis-autoToggle).lenis-stopped{overflow:clip}.lenis [data-lenis-prevent],.lenis [data-lenis-prevent-wheel],.lenis [data-lenis-prevent-touch],.lenis [data-lenis-prevent-vertical],.lenis [data-lenis-prevent-horizontal]{overscroll-behavior:contain}.lenis.lenis-smooth iframe{pointer-events:none}.lenis.lenis-autoToggle{transition-property:overflow;transition-duration:1ms;transition-behavior:allow-discrete}
 /* Designsystem: palett "stone and blueprint", typsnitt Instrument Serif/Sans (tasteskill, service).
    En knapp-par, en kortstil, en radieskala. Rörelse: hero-entré en gång, hover-mikroanimationer. */
 :root{
@@ -459,8 +464,9 @@ document.addEventListener('DOMContentLoaded', function () {
     var main = document.querySelector('[data-enter]'), side = document.querySelector('[data-enter-side]');
     if (!main) return;
     var tl = gs.timeline({ defaults: { ease: 'power3.out' } });
-    tl.from(main.children, { y: 28, opacity: 0, duration: 0.9, stagger: 0.09, clearProps: 'transform,opacity' });
-    if (side) tl.from(side, { y: 36, opacity: 0, duration: 1, clearProps: 'transform,opacity' }, 0.25);
+    // bara rörelse, ingen toning: texten syns direkt (bättre LCP), och glider lätt på plats
+    tl.from(main.children, { y: 20, duration: 0.7, stagger: 0.07, clearProps: 'transform' });
+    if (side) tl.from(side, { y: 24, opacity: 0, duration: 0.8, clearProps: 'transform,opacity' }, 0.2);
   }
   function show() {
     var parts = decodeURIComponent((location.hash || '').replace('#', '')).split('/');

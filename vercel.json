@@ -3,18 +3,41 @@
   "buildCommand": "node scripts/bygg-katalog.js",
   "outputDirectory": "public",
   "functions": {
-    "api/cron/check-renewals.js": { "includeFiles": "lib/**", "maxDuration": 60 },
-    "api/*.js": { "includeFiles": "lib/**" }
+    "api/cron/check-renewals.js": {
+      "includeFiles": "lib/**",
+      "maxDuration": 60
+    },
+    "api/*.js": {
+      "includeFiles": "lib/**"
+    }
   },
   "crons": [
-    { "path": "/api/cron/check-renewals", "schedule": "0 7 * * *" }
+    {
+      "path": "/api/cron/check-renewals",
+      "schedule": "0 7 * * *"
+    }
   ],
   "headers": [
     {
       "source": "/(.*)",
       "headers": [
-        { "key": "X-Content-Type-Options", "value": "nosniff" },
-        { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" }
+        {
+          "key": "X-Content-Type-Options",
+          "value": "nosniff"
+        },
+        {
+          "key": "Referrer-Policy",
+          "value": "strict-origin-when-cross-origin"
+        }
+      ]
+    },
+    {
+      "source": "/fonts/(.*)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=31536000, immutable"
+        }
       ]
     }
   ]
