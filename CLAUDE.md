@@ -36,5 +36,5 @@ Rör aldrig `main` och slå inte ihop något förrän Simon säger att hela uppg
 ## Starta och testa
 - `npm install`, `node scripts/dev.js` (localhost:3000), `.env.local` enligt `.env.example`, eller `STUDYCOACH_FAKE_DB=1`
   (+ `STUDYCOACH_FAKE_STRIPE=1`: köp ger pass direkt; elever elev-gratis/elev-premium, kod SIMON-TEST).
-- `npm test`: plugga, teori, api, betalning, lektioner, db (db kräver PGHOST/PGPORT/PGUSER). Känd bugg: `parse()` läser "2 1/2" som 10,5.
+- `npm test` (körs även av CI vid push): plugga, teori, api, betalning, lektioner, konto, db (db kräver PGHOST/PGPORT/PGUSER). Känd bugg: `parse()` läser "2 1/2" som 10,5.
 - Ta INTE Playwright-skärmbilder om Simon inte uttryckligen ber om det (tester och konsolkontroller går bra).
