@@ -1,0 +1,100 @@
+// Kör: PGHOST=... PGPORT=... PGUSER=postgres node tests/db.test.js
+// Testar SQL-schemat, RLS och databasfunktionerna mot en riktig, lokal Postgres (16+).
+// Utan PGHOST hoppas testet över, eftersom det kräver en databas.
+'use strict';
+const { execFileSync } = require('child_process');
+const path = require('path');
+
+if (!process.env.PGHOST) { console.log('Hoppar över databastestet (sätt PGHOST, PGPORT och PGUSER till en lokal Postgres).'); process.exit(0); }
+
+const DB = 'studycoach_test_' + process.pid;
+let errors = 0;
+function psql(sql, db, file) {
+  const args = ['-X', '-q', '-A', '-t', '-v', 'ON_ERROR_STOP=1', '-d', db || DB];
+  if (file) args.push('-f', file); else args.push('-c', sql);
+  return execFileSync('psql', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+}
+function ok(name, cond, extra) { if (!cond) { errors++; console.log('FEL', name, extra === undefined ? '' : '→ ' + extra); } }
+function fails(name, sql) {
+  try { psql(sql); errors++; console.log('FEL', name, '→ gick igenom men skulle stoppas'); } catch (e) { /* väntat */ }
+}
+// kör SQL som en inloggad elev (rollen authenticated med elevens id i JWT:n)
+function asUser(id, sql) { return psql(`begin; set local role authenticated; set local request.jwt.claim.sub = '${id}'; ${sql}; commit;`); }
+function asAnon(sql) { return psql(`begin; set local role anon; ${sql}; commit;`); }
+function asServer(sql) { return psql(`begin; set local role service_role; ${sql}; commit;`); }
+
+const A = '11111111-1111-1111-1111-111111111111', B = '22222222-2222-2222-2222-222222222222';
+psql(`create database ${DB}`, 'postgres');
+try {
+  psql(null, DB, path.join(__dirname, 'supabase-stub.sql'));
+  psql(null, DB, path.join(__dirname, '..', 'supabase', 'migrations', '20261215000000_grund.sql'));
+
+  // profil skapas automatiskt med standardvärden
+  psql(`insert into auth.users (id, email) values ('${A}', 'a@exempel.se'), ('${B}', 'b@exempel.se')`);
+  ok('profiler skapas', psql('select count(*) from public.profiles') === '2');
+  ok('standardvärden', psql(`select has_premium, current_streak, renewal_reminder_sent from public.profiles where id = '${A}'`) === 'f|0|f');
+
+  // RLS: elev A ser bara sin egen profil och kan inte ändra den
+  ok('A ser bara sig själv', asUser(A, 'select count(*) from public.profiles') === '1');
+  ok('A ser rätt rad', asUser(A, 'select email from public.profiles') === 'a@exempel.se');
+  ok('anon ser inget', asAnon('select count(*) from public.profiles') === '0');
+  fails('A ger sig själv premium', `begin; set local role authenticated; set local request.jwt.claim.sub = '${A}'; update public.profiles set has_premium = true; commit;`);
+  ok('premium oförändrad', psql(`select has_premium from public.profiles where id = '${A}'`) === 'f');
+  fails('A skriver framsteg själv', `begin; set local role authenticated; set local request.jwt.claim.sub = '${A}'; insert into public.user_progress (user_id, course_id, topic_id, difficulty) values ('${A}', 'ak9', 'algebra/monster', 'E'); commit;`);
+  fails('A läser elevkoder', `begin; set local role authenticated; select * from public.student_codes; commit;`);
+  fails('A anropar record_progress direkt', `begin; set local role authenticated; select public.record_progress('${A}', 'ak9', 'algebra/monster', 'E'); commit;`);
+  fails('anon anropar redeem direkt', `begin; set local role anon; select public.redeem_student_code('${A}', 'X'); commit;`);
+
+  // record_progress: räknar upp och sätter streak
+  let r = JSON.parse(asServer(`select public.record_progress('${A}', 'ak9', 'algebra/monster', 'E')`));
+  ok('första rätt', r.solved_count === 1 && r.current_streak === 1, JSON.stringify(r));
+  r = JSON.parse(asServer(`select public.record_progress('${A}', 'ak9', 'algebra/monster', 'E')`));
+  ok('andra rätt samma dag', r.solved_count === 2 && r.current_streak === 1, JSON.stringify(r));
+  asServer(`select public.record_progress('${A}', 'ak9', 'algebra/monster', 'A')`);
+  ok('nivåer räknas var för sig', psql(`select string_agg(difficulty || solved_count, ',' order by difficulty) from public.user_progress where user_id = '${A}'`) === 'A1,E2');
+  fails('ogiltig nivå', `select public.record_progress('${A}', 'ak9', 'algebra/monster', 'X')`);
+  const today = "(now() at time zone 'Europe/Stockholm')::date";
+  psql(`update public.profiles set last_active_date = ${today} - 1, current_streak = 4 where id = '${A}'`);
+  r = JSON.parse(asServer(`select public.record_progress('${A}', 'ak9', 'algebra/monster', 'E')`));
+  ok('igår -> streak +1', r.current_streak === 5, JSON.stringify(r));
+  psql(`update public.profiles set last_active_date = ${today} - 3, current_streak = 9 where id = '${A}'`);
+  r = JSON.parse(asServer(`select public.record_progress('${A}', 'ak9', 'algebra/monster', 'E')`));
+  ok('uppehåll -> streak 1', r.current_streak === 1, JSON.stringify(r));
+  ok('A ser sina framsteg', asUser(A, 'select count(*) from public.user_progress') === '2');
+  ok('B ser inte A:s framsteg', asUser(B, 'select count(*) from public.user_progress') === '0');
+
+  // elevkoder
+  psql(`insert into public.student_codes (code, max_uses, valid_months) values ('SIMON-VT27', 1, 3), ('AVSTANGD', null, 3)`);
+  psql(`update public.student_codes set is_active = false where code = 'AVSTANGD'`);
+  r = JSON.parse(asServer(`select public.redeem_student_code('${A}', '  simon-vt27 ')`));
+  ok('kod inlöst', r.ok === true, JSON.stringify(r));
+  ok('pass ca 3 månader', psql(`select has_premium and premium_expires_at between now() + interval '89 days' and now() + interval '93 days' and unlocked_via_code = 'SIMON-VT27' from public.profiles where id = '${A}'`) === 't');
+  ok('used_count +1', psql(`select used_count from public.student_codes where code = 'SIMON-VT27'`) === '1');
+  r = JSON.parse(asServer(`select public.redeem_student_code('${B}', 'SIMON-VT27')`));
+  ok('förbrukad kod', r.ok === false && r.fel === 'forbrukad', JSON.stringify(r));
+  r = JSON.parse(asServer(`select public.redeem_student_code('${B}', 'AVSTANGD')`));
+  ok('inaktiv kod', r.ok === false && r.fel === 'ogiltig', JSON.stringify(r));
+  r = JSON.parse(asServer(`select public.redeem_student_code('${B}', 'FINNS-INTE')`));
+  ok('okänd kod', r.ok === false && r.fel === 'ogiltig', JSON.stringify(r));
+  psql(`insert into public.student_codes (code, max_uses, valid_months) values ('KLASS-9B', null, 6)`);
+  psql(`update public.profiles set has_premium = true, premium_expires_at = now() + interval '12 months' where id = '${B}'`);
+  r = JSON.parse(asServer(`select public.redeem_student_code('${B}', 'KLASS-9B')`));
+  ok('längre pass behålls', r.ok && psql(`select premium_expires_at > now() + interval '11 months' from public.profiles where id = '${B}'`) === 't', JSON.stringify(r));
+  r = JSON.parse(asServer(`select public.redeem_student_code('${B}', 'KLASS-9B')`));
+  ok('samma kod två gånger', r.ok === false && r.fel === 'redan-inlost', JSON.stringify(r));
+  psql(`insert into public.student_codes (code, valid_months) values ('KOD-A', 3), ('KOD-B', 3)`);
+  asServer(`select public.redeem_student_code('${B}', 'KOD-A')`); asServer(`select public.redeem_student_code('${B}', 'KOD-B')`);
+  r = JSON.parse(asServer(`select public.redeem_student_code('${B}', 'KOD-A')`));
+  ok('växla mellan koder ger inte nytt pass', r.ok === false && r.fel === 'redan-inlost', JSON.stringify(r));
+  ok('inlösningar sparas', psql(`select count(*) from public.code_redemptions where user_id = '${B}'`) === '3');
+  ok('B ser inte inlösningarna', (() => { try { asUser(B, 'select count(*) from public.code_redemptions'); return false; } catch (e) { return true; } })());
+  ok('B ser fortfarande inte koderna', (() => { try { asUser(B, 'select count(*) from public.student_codes'); return false; } catch (e) { return true; } })());
+
+  // kontot raderas -> allt försvinner
+  psql(`delete from auth.users where id = '${A}'`);
+  ok('kaskad', psql(`select count(*) from public.user_progress where user_id = '${A}'`) === '0');
+} finally {
+  psql(`drop database ${DB}`, 'postgres');
+}
+if (errors) { console.log(errors + ' fel.'); process.exit(1); }
+console.log('Databastestet: allt OK (schema, RLS, record_progress, redeem_student_code).');

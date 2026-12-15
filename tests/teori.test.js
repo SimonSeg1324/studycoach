@@ -1,15 +1,10 @@
 // Kontrollerar teoritexterna: att all matte renderas med KaTeX, att HTML-taggarna är balanserade
 // och att inga mallvariabler läckt ut. Kör: node tests/teori.test.js
-const fs = require('fs'), vm = require('vm'), path = require('path');
-const root = path.join(__dirname, '..');
-const katex = require(path.join(root, 'plugga/katex/katex.min.js'));
-const ctx = { katex, Math, String, Number, JSON, console, localStorage: { getItem() { return null; }, setItem() {} } };
-ctx.window = ctx; vm.createContext(ctx);
-const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-for (const m of html.matchAll(/src="(plugga\/[^"]+\.js)"/g)) {
-  if (/katex/.test(m[1])) continue;
-  vm.runInContext(fs.readFileSync(path.join(root, m[1]), 'utf8'), ctx, { filename: m[1] });
-}
+// Teorin testas i katalogen, alltså exakt det som webbläsaren får (lib/innehall.js -> katalog()).
+const path = require('path');
+const katex = require(path.join(__dirname, '..', 'public', 'plugga', 'katex', 'katex.min.js'));
+const { katalog } = require('../lib/innehall');
+const ctx = { Plugga: katalog() };
 let fel = 0, n = 0, tecken = 0;
 const bad = (where, msg) => { fel++; console.log('FEL', where + ':', msg); };
 for (const k of ctx.Plugga.kurser) for (const o of k.omraden) for (const m of o.moment) {

@@ -6,20 +6,19 @@ const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 
-const dir = path.join(__dirname, '..', 'plugga');
-const katex = require(path.join(dir, 'katex', 'katex.min.js'));
+// Innehållet och uppgiftsmotorn körs på servern (lib/), rättningen (parse/check) i webbläsaren (public/plugga/plugga.js).
+const I = require('../lib/innehall');
+const pub = path.join(__dirname, '..', 'public', 'plugga');
+const katex = require(path.join(pub, 'katex', 'katex.min.js'));
 const ctx = { window: {}, katex, console, Math, String, Number, JSON, localStorage: { getItem() { return null; }, setItem() {} } };
 ctx.window = ctx;
 vm.createContext(ctx);
-vm.runInContext(fs.readFileSync(path.join(dir, 'plugga.js'), 'utf8'), ctx, { filename: 'plugga.js' });
-// samma ordning som i index.html
-const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
-const files = [...html.matchAll(/src="plugga\/innehall\/([^"]+\.js)"/g)].map(m => m[1]);
-const onDisk = fs.readdirSync(path.join(dir, 'innehall')).filter(f => f.endsWith('.js'));
-onDisk.forEach(f => { if (!files.includes(f)) { console.log('FEL', f, 'laddas inte i index.html'); process.exitCode = 1; } });
-for (const f of files) vm.runInContext(fs.readFileSync(path.join(dir, 'innehall', f), 'utf8'), ctx, { filename: f });
+vm.runInContext(fs.readFileSync(path.join(pub, 'plugga.js'), 'utf8'), ctx, { filename: 'plugga.js' });
+const onDisk = fs.readdirSync(path.join(__dirname, '..', 'lib', 'innehall')).filter(f => f.endsWith('.js'));
+onDisk.forEach(f => { if (!I.FILER.includes(f)) { console.log('FEL', f, 'laddas inte i lib/innehall.js'); process.exitCode = 1; } });
 
-const P = ctx.Plugga;
+const P = I.ladda();
+P.check = ctx.Plugga.check; P.parse = ctx.Plugga.parse;
 const RUNS = +(process.env.RUNS || 300);
 let errors = 0, tasks = 0, moments = 0, felet = 0, nivaMoment = 0;
 function fail(where, msg) { msg = String(msg).replace(/<svg[\s\S]*<\/svg>/g, '[graf]'); errors++; if (errors < 60) console.log('FEL', where, '-', msg); }
@@ -73,6 +72,9 @@ for (const k of P.kurser) {
           let t;
           try { t = typeof u === 'function' ? u(P.H) : u; } catch (e) { fail(where, 'krasch: ' + e.message); continue; }
           tasks++;
+          // uppgiften skickas som JSON från servern: inga funktioner får behövas i webbläsaren
+          for (const key in t) if (typeof t[key] === 'function' && key !== 'kontroll') fail(where, 'fältet ' + key + ' är en funktion och försvinner i JSON');
+          if (JSON.stringify(JSON.parse(JSON.stringify(t)).svar) !== JSON.stringify(t.svar)) fail(where, 'svar överlever inte JSON');
           ['q', 'losning', 'format'].forEach(f => checkTex(where + ' ' + f, t[f]));
           [].concat(t.tips || []).forEach((h, hi) => { checkTex(where + ' tips' + hi, h); if (!String(h).trim()) fail(where, 'tomt tips'); });
           if (!t.q) fail(where, 'saknar fråga');
@@ -107,7 +109,7 @@ for (const k of P.kurser) {
 // nivåtestet: en uppgift per moment (högst 10), spridda över områdena, och uppgifterna går att lösa
 for (const k of P.kurser) {
   for (let r = 0; r < 20; r++) {
-    const items = P.diagItems(k), total = k.omraden.reduce((a, o) => a + o.moment.length, 0);
+    const items = I.nivatest(k.id).map(x => ({ o: { id: x.omrade }, m: { id: x.moment }, t: x.uppgift })), total = k.omraden.reduce((a, o) => a + o.moment.length, 0);
     if (items.length !== Math.min(10, total)) fail('nivåtest ' + k.id, 'fel antal uppgifter: ' + items.length);
     if (new Set(items.map(x => x.m.id)).size !== items.length) fail('nivåtest ' + k.id, 'samma moment två gånger');
     if (k.omraden.length > 1 && new Set(items.map(x => x.o.id)).size < Math.min(k.omraden.length, 3)) fail('nivåtest ' + k.id, 'uppgifterna är inte spridda över områden');
