@@ -2,127 +2,92 @@
 
 Studycoach är en webbplats för mattehandledning med ett inbyggt pluggverktyg ("Plugga")
 där elever från årskurs 7 till Matematik 5 kan läsa teori och räkna slumpgenererade uppgifter
-som rättas direkt.
+som rättas direkt. Version 2 (grenen `feat/saas-upgrade`) är en freemium-tjänst med konton.
 
-- Live: https://simonseg1324.github.io/studycoach/
+- Live (version 1, statisk): https://simonseg1324.github.io/studycoach/
 - Kod: https://github.com/SimonSeg1324/studycoach
-- Omfattning (december 2026): 8 kurser, 97 moment, 97 teoriavsnitt, cirka 6 000 rader egen kod (HTML, CSS, JS och tester).
+- Omfattning (december 2026): 8 kurser, 97 moment, 97 teoriavsnitt.
 
-## Översikt
+## Översikt (version 2)
 
 ```
-Webbläsare
-│
-├── index.html ─────────── sajtens vyer, toppmeny, CSS-variabler, hash-router
-│     │
-│     ├── vendor/ ───────── GSAP (animation), Lenis (mjuk scroll)
-│     ├── plugga/katex/ ─── KaTeX (renderar matematik)
-│     │
-│     └── plugga/plugga.js ─ pluggmotorn (window.Plugga)
-│           │  ├── Plugga.H        hjälpfunktioner för uppgiftsgeneratorer
-│           │  ├── Plugga.kurs()   registrerar en kurs
-│           │  ├── Plugga.lagg()   lägger uppgifter i ett befintligt moment
-│           │  ├── parse()/check() tolkar och rättar elevens svar
-│           │  └── Plugga.render() ritar rätt vy utifrån URL:en
-│           │
-│           └── plugga/innehall/*.js  kursinnehåll (data + generatorer)
-│
-└── localStorage ───────── elevens framsteg (antal rätt per moment)
+Webbläsare (public/)                       Vercel Functions (api/)                Supabase
+────────────────────                       ───────────────────────                ────────
+index.html   vyer, meny, hash-router       GET  /api/config                       Auth (e-post, Google)
+plugga/katalog.js  kurser + teori          GET  /api/diagnostic   (gratis)        Postgres + RLS:
+plugga/konto.js    Supabase Auth, JWT ───► POST /api/generate-task (pass-skydd)     profiles
+plugga/plugga.js   vyer, rättning          POST /api/record-progress ──────────►   user_progress
+                                           POST /api/redeem-code     ──────────►   student_codes
+         ▲  läser egna rader direkt (RLS)  lib/innehall/  generatorer (bara här)   SQL-funktioner:
+         └───────────────────────────────────────────────────────────────────────  record_progress,
+                                                                                  redeem_student_code
 ```
 
-Det finns ingen server-logik. GitHub Pages serverar filerna statiskt och allt körs i webbläsaren.
+**Freemium:** nivåtestet och ett introduktionsmoment per kurs (`lib/gratis.js`) är gratis utan inloggning. Övriga
+moment kräver ett aktivt pass: `has_premium = true` och `premium_expires_at > now()`. Teorin är fri att läsa.
 
 ## Tekniska val
 
 | Val | Varför |
 |---|---|
-| Ren HTML/CSS/JS, inget ramverk eller byggsteg | Liten sajt, snabb laddning, inga beroenden att underhålla. Publiceras direkt från `main`. |
-| Hash-routing (`#plugga/ma2/algebra/...`) | Fungerar på GitHub Pages utan serverkonfiguration; varje moment får en delbar länk. |
-| Innehåll som JavaScript-moduler | Uppgifter kan vara funktioner som slumpar nya tal, så eleven aldrig får slut på uppgifter. |
-| KaTeX lokalt i repot | Snabb och korrekt matte-rendering utan externt CDN. |
-| `localStorage` för framsteg | Inga konton eller databas behövs; data stannar hos eleven. |
+| Ren HTML/CSS/JS i frontend, inget ramverk | Liten sajt, snabb laddning, inget byggsteg utöver katalogen. |
+| Vercel Serverless Functions (Node) | Statisk frontend och API i samma projekt, betalar bara för anrop, ingen server att sköta. |
+| Generatorerna bara på servern | Betalinnehållet kan inte läsas i webbläsarens källkod. Klienten får en uppgift i taget som JSON. |
+| Supabase (Postgres + Auth) | Färdig inloggning med Google och e-post, riktig SQL-databas och Row Level Security. |
+| Skrivningar via SQL-funktioner med `service_role` | Eleven kan aldrig ändra `has_premium` själv; framsteg, streak och kodinlösning blir atomära transaktioner. |
+| Läsningar direkt från klienten med RLS | "Mina framsteg" behöver ingen egen endpoint; databasen ser till att man bara ser sina egna rader. |
+| Supabase-biblioteket laddas lat | Gratisbesökare (nivåtest, gratis moment) laddar aldrig de ca 57 KB komprimerade. |
+| Hash-routing | Varje moment får en delbar länk utan serverkonfiguration. |
 
 ## Moduler
 
-### index.html – skal och router
-Innehåller alla vyer som `<div class="view" id="v-...">`. En liten router (`show()`) lyssnar på
-`hashchange`, visar rätt vy, markerar aktivt menyval (`aria-current`) och skickar resten av
-sökvägen till `Plugga.render()` när användaren är under `#plugga`. Designsystemet (färger,
-typsnitt, radier) ligger som CSS-variabler i `:root`.
+### Frontend (`public/`)
+- `index.html` – alla vyer, designsystemet (CSS-variabler) och routern `show()`, som skickar `#plugga/...` till `Plugga.render()`.
+- `plugga/plugga.js` – vyer (start, kurs, område, moment, teori, nivåtest, Mina framsteg, konto), övningskortet,
+  betalväggen och rättningen (`parse()`/`check()`). Hämtar uppgifter från API:t och förhämtar nästa uppgift.
+- `plugga/konto.js` – `window.Konto`: Supabase-klienten (PKCE), session, profil, framsteg, inloggning och `Konto.api()`
+  som skickar elevens JWT i `Authorization: Bearer`.
+- `plugga/katalog.js` – byggs av `scripts/bygg-katalog.js` (Vercel `buildCommand`): kurser, områden, moment och teori
+  med flaggorna `nivaer` och `gratis`, men inga uppgifter.
 
-### plugga/plugga.js – pluggmotorn
-En IIFE som exponerar `window.Plugga`. Ansvarsområden:
+### Server (`api/`, `lib/`)
+- `lib/motor.js` – uppgiftsmotorn: hjälpfunktioner för generatorer (`Plugga.H`), registrering (`kurs`, `lagg`, `nivaer`),
+  `pool()` (E/C/A) och `build()` (kör generatorn, blandar flervalsalternativ).
+- `lib/innehall/*.js` – kursinnehållet. Körs i en `vm`-sandlåda av `lib/innehall.js`, som också bygger katalogen,
+  skapar uppgifter (`nyUppgift`, aldrig samma mall igen förrän alla använts) och nivåtest (`nivatest`).
+- `lib/auth.js` – verifierar JWT:n hos Supabase Auth, hämtar profilen och avgör om passet gäller (`lib/pass.js`).
+- `lib/db.js` – Supabase med `service_role`, eller en låtsasdatabas i minnet för lokal utveckling och tester
+  (`STUDYCOACH_FAKE_DB=1`, går inte att slå på på Vercel).
 
-1. **Hjälpbibliotek (`Plugga.H`)**: slumptal (`rnd`, `nz`, `pick`, `shuffle`), formatering med
-   decimalkomma (`num`, `sv`), bråk och polynom i TeX (`frac`, `poly`, `term`), grafer som SVG
-   (`graf`) och mallen för "Hitta felet" (`felet`).
-2. **Registrering**: `Plugga.kurs(k)` lägger till en kurs, `Plugga.lagg(sökväg, uppgifter)`
-   lägger till uppgifter i ett moment som redan finns.
-3. **Framsteg**: antal rätt per moment sparas under nyckeln `studycoach-plugga-v1`. Ett moment
-   räknas som klart efter 3 rätt.
-4. **Rättning**: `parse()` tolkar elevens text (decimalkomma, minus, bråk, procent, "x=" framför)
-   till ett tal; `check()` jämför med facit inom en tolerans och hanterar oordnade svar
-   (t.ex. två rötter i valfri ordning).
-5. **Vyer**: startsida, kurs, område, moment, teori och sök. Uppgiftskort byggs med
-   `taskCard()`; fler uppgifter laddas när användaren scrollar (IntersectionObserver).
+### Databas (`supabase/migrations/`)
+- `profiles` (1 rad per konto, skapas av en trigger på `auth.users`), `user_progress` (unik per elev, kurs, moment
+  och nivå), `student_codes`.
+- RLS: `select` på egna rader för inloggade; inga skrivpolicys; `student_codes` helt stängd för klienter.
+- `record_progress()` – låser profilraden, räknar streak i svensk tid och gör upsert på framsteget i en transaktion.
+- `redeem_student_code()` – låser kodraden (`for update`), kontrollerar aktiv/förbrukad/redan inlöst, räknar upp och ger pass.
 
-### plugga/innehall/ – kursinnehåll
-Datamodellen är ett träd:
+## Flöde: en låst uppgift
 
-```
-kurs { id, kort, namn, grupp: 'hs' | 'gy', omraden: [
-  område { id, namn, beskr, moment: [
-    moment { id, namn, kort, sok, teori: HTML+TeX, uppg: [uppgift | () => uppgift] }
-  ]}
-]}
-```
+1. `#plugga/ak9/geometri/pythagoras` → `viewMoment()` → momentet är inte gratis → `Konto.session()` + `Konto.profil()`.
+2. Inget pass: betalväggen (paketets innehåll, logga in, intresseanmälan, elevkod). Pass: nivåväljare och övningskort.
+3. `POST /api/generate-task` med JWT. Servern: gratis? annars giltig JWT (401) och aktivt pass (403). Sedan genereras uppgiften.
+4. Eleven svarar; `check()` rättar i webbläsaren. Rätt svar → `POST /api/record-progress` → `record_progress()`.
 
-En uppgift har `q` (fråga), antingen `svar: [{etikett, v, tol}]` (sifferfält) eller `val` + `ratt`
-(flerval), samt `tips` och `losning`. Generatorfunktioner räknar ut facit samtidigt som de
-skapar frågan, så facit och fråga alltid hör ihop.
+## Kvalitet och test (`npm test`)
 
-`hitta-felet.js` och `grafer.js` laddas efter kursfilerna och lägger till specialuppgifter i
-befintliga moment.
+- `tests/plugga.test.js` – kör varje generator 300 gånger (cirka 79 000 varianter): facit godkänns av `check()`, fel svar
+  underkänns, all TeX renderas, uppgifterna överlever JSON, minst fyra uppgiftstyper per nivå, nivåtestets urval.
+- `tests/teori.test.js` – teorin i katalogen renderas och har balanserade HTML-taggar.
+- `tests/api.test.js` – alla routes med låtsasdatabasen (401/403/404/400, gratis vs låst, kodinlösning, streak) och att
+  den riktiga Supabase-kopplingen gör rätt anrop mot Auth och PostgREST.
+- `tests/db.test.js` – migrationen mot en riktig Postgres 16: RLS (elev ser bara sig själv, kan inte ge sig premium),
+  streak över dagar, kodinlösning (förbrukad, inaktiv, samma kod två gånger, längre pass behålls) och kaskadradering.
+- Webbläsartest med Playwright i 375/768/1280 px och Lighthouse (mobil) före varje release.
 
-## Nivåer, övningskort och nivåtest
+## Begränsningar och nästa steg
 
-- **Nivåer:** ett moment kan ha `niva = {E, C, A}` (registreras med `Plugga.nivaer`). E är raka standarduppgifter,
-  C baklängesproblem och textuppgifter, A resonemang och flerstegsproblem. Åk 9 har fyra mallar per nivå och moment.
-- **Övningskort:** en uppgift visas i taget. `makeTask()` använder alla mallar i vald nivå innan någon upprepas, och
-  aldrig samma mall två gånger i rad. Tips är en lista med ledtrådar som visas en i taget.
-- **Fastnat-ruta:** efter tre visade lösningar i rad utan eget rätt svar emellan visas en uppmaning att boka en
-  gratis genomgång.
-- **Nivåtest:** `diagItems()` väljer ett moment per område i omgångar (högst 10), en slumpad uppgift ur E- och C-poolen
-  från varje. Rättningen sker först på slutet, och resultatsidan sorterar momenten i "klarade" och "öva mer på".
-- **Pluggpaketet:** resultatsidan visar paketets innehåll och pris (149 kr, 3 månader) och en mailto-intresseanmälan. Inget innehåll är låst.
-- **Mina framsteg:** läser samma `localStorage`-data som momentlistorna; menyknappen visas när det finns data.
-
-## Flöde: en uppgift
-
-1. Användaren öppnar `#plugga/ma2/algebra/kvadreringsregler`.
-2. `show()` anropar `Plugga.render(['ma2','algebra','kvadreringsregler'])`.
-3. `viewMoment()` ritar teorin och `startTasks()` visar nivåväljaren och första uppgiften.
-4. `makeTask()` tar nästa mall i vald nivå; är den en funktion körs den och ger en ny variant.
-   Flervalsalternativ blandas.
-5. Eleven svarar; `check()` rättar, framsteg sparas i `localStorage` och feedback visas. "Ny uppgift" byter kort.
-
-## Kvalitet och test
-
-- `node tests/plugga.test.js` laddar motorn och allt innehåll i en Node-sandlåda (`vm`), kör
-  varje generator 300 gånger (cirka 79 000 varianter) och kontrollerar att texten inte innehåller
-  `undefined`/`NaN`, att all TeX renderas av KaTeX och att facit faktiskt godkänns av `check()`.
-- Testet kräver också minst fyra olika uppgiftstyper per nivå, att nivåtestet blir rätt antal uppgifter spridda över
-  områdena och att varje tips är ifyllt och går att rendera.
-- `node tests/teori.test.js` kontrollerar att teoritexterna renderas och har balanserade HTML-taggar.
-- Manuell kontroll i webbläsare (375/768/1280 px) och Lighthouse före varje release.
-
-## Begränsningar idag
-
-- Ingen inloggning: framsteg finns bara i den webbläsare eleven använder.
-- Ingen server: ingen statistik, inga lärarvyer, ingen synk mellan enheter.
-- All kod laddas på en gång (inga moduler eller bundling); fungerar bra i nuvarande storlek.
-- Ingen CI: testerna körs manuellt.
-- Känd bugg: `parse()` tar bort mellanslag, så "2 1/2" tolkas som 10,5.
-
-Nästa steg (grenen `feat/saas-upgrade`) bygger vidare härifrån utan att ändra det som redan
-fungerar live.
+- Betalning (Stripe) saknas: 149 kr-knappen är en intresseanmälan. `stripe_customer_id` och `renewal_reminder_sent` finns förberedda.
+- E/C/A finns för Åk 9; övriga 88 moment har en nivå (räknas som C).
+- Ingen rate limiting på `/api/redeem-code` ännu; elevkoder bör vara långa och slumpade.
+- `record-progress` litar på att klienten säger att svaret var rätt (påverkar bara elevens egen statistik).
+- Ingen CI: testerna körs manuellt. Känd bugg: `parse()` tar bort mellanslag, så "2 1/2" tolkas som 10,5.

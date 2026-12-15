@@ -1,33 +1,40 @@
 # CLAUDE.md – gäller ENBART Studycoach-projektet (detta repo)
 
-Studycoach = Simons sida för mattehandledning + pluggverktyget "Plugga". Live via GitHub Pages
-från `main`: https://simonseg1324.github.io/studycoach/ (används i jobbansökningar). Allt på `main`
-blir live: jobba på egen gren + PR, aldrig direkt på main, slå aldrig ihop utan Simons ja.
+Studycoach = Simons sida för mattehandledning + pluggverktyget "Plugga". `main` = gamla statiska sidan, live på
+GitHub Pages (används i jobbansökningar). SaaS-uppgraderingen byggs på `feat/saas-upgrade` och ska till Vercel.
+Rör aldrig `main` och slå inte ihop något förrän Simon säger att hela uppgraderingen är färdigtestad.
 
 ## Tech-stack
-- Statisk sida: ren HTML/CSS/JavaScript (ES5-stil, IIFE:er). Inget ramverk, byggsteg eller package.json.
-- Ingen backend/inloggning. Framsteg och vald nivå ligger i `localStorage` (`studycoach-plugga-v1`, `studycoach-plugga-niva`).
-- Lokala bibliotek: KaTeX (`plugga/katex/`, all matte som `$tex$`/`$$tex$$` via `Plugga.tx()`), GSAP + Lenis (`vendor/`).
-- Typsnitt Instrument Serif/Sans (Google Fonts). Färger som CSS-variabler i `<style>` i `index.html`.
+- Frontend: ren HTML/CSS/JS (ES5, IIFE:er) i `public/`. Backend: Vercel Serverless Functions (Node, CommonJS) i `api/`.
+- Supabase: Auth (e-post/lösenord + Google, PKCE) och Postgres med RLS. Enda beroendet: `@supabase/supabase-js`.
+- KaTeX (`public/plugga/katex/`), GSAP + Lenis + Supabase UMD (`public/vendor/`). Instrument Serif/Sans, CSS-variabler i index.html.
 
 ## Filer
-- `index.html` – alla vyer (`#v-hem`, `#v-plugga`, `#v-om`, `#v-intro`, `#v-priser`, `#v-fragor`, `#v-boka`), menyn (Hem, Om mig, Priser & boka + Plugga-pill + Mina framsteg), sajtens CSS och routern `show()` längst ned.
-- `plugga/plugga.js` – motorn: `Plugga.H` (hjälpfunktioner), `parse`/`check` (rättning), vyer, övningskort, nivåtest, Mina framsteg, `Plugga.render(delar)`.
-- `plugga/plugga.css` – stilar (`pl-*`). `plugga/innehall/*.js` – kurser `ak7–ak9`, `ma1–ma5`, `hitta-felet.js`, `grafer.js`.
-- `plugga/innehall/ak9-niva.js` – E/C/A-uppgifter för Åk 9 via `Plugga.nivaer('kurs/omrade/moment', {E:[],C:[],A:[]})`.
-- `tests/plugga.test.js`, `tests/teori.test.js`. Docs: `ARCHITECTURE.md`, `STUDY_NOTES.md`.
+- `public/index.html` – vyer, meny (Plugga-pill, Mina framsteg, Logga in/Mitt konto), CSS, routern `show()`.
+- `public/plugga/plugga.js` – vyer, övningskort, betalvägg, nivåtest, Mina framsteg, konto, `parse`/`check`.
+- `public/plugga/konto.js` – `Konto`: Supabase-klienten (laddas lat), session, profil, `Konto.api(...)`.
+- `public/plugga/katalog.js` – BYGGS (gitignorerad) av `scripts/bygg-katalog.js`: kurser + teori, inga uppgifter.
+- `lib/innehall/*.js` – kursinnehåll och generatorer, BARA på servern. `lib/motor.js` (Plugga.H, kurs/lagg/nivaer,
+  pool, build), `lib/innehall.js` (ladda, katalog, nyUppgift, nivatest), `lib/gratis.js` (gratis moment, ett per kurs).
+- `lib/db.js` (Supabase med service_role, eller låtsasdatabas om `STUDYCOACH_FAKE_DB=1`, aldrig på Vercel),
+  `lib/auth.js` (JWT -> användare + profil + pass), `lib/pass.js` (harPass, streak i svensk tid), `lib/http.js`.
+- `supabase/migrations/20261215000000_grund.sql` – tabeller, RLS, trigger, `record_progress`, `redeem_student_code`.
 
-## Routing (hash)
-`#hem` … `#plugga`, `#plugga/<kurs>/<omrade>/<moment>`, `#plugga/teori/…`, `#plugga/nivatest[/<kurs>]`, `#plugga/framsteg`.
+## API (`api/*.js`)
+- `GET /api/config` – publik Supabase-URL + anon-nyckel. `GET /api/diagnostic?kurs=` – nivåtest, alltid gratis.
+- `POST /api/generate-task {kurs,omrade,moment,niva,hoppa}` – gratis moment utan login; annars Bearer-JWT +
+  has_premium + premium_expires_at > now (401 inte inloggad, 403 `kraver-pass`).
+- `POST /api/record-progress {kurs,omrade,moment,niva}` – inloggad; user_progress +1 och streak. Utan nivåer = C.
+- `POST /api/redeem-code {kod}` – inloggad; giltig kod -> pass i valid_months.
 
-## Uppgiftslogiken
-- Kurs → områden → moment med `teori` och `uppg`. Uppgift = objekt eller generatorfunktion: `q`, `svar:[{etikett,v,tol,efter}]` eller `val`+`ratt` (+`ordnad`), `tips` (sträng eller lista, stegvisa ledtrådar), `losning`.
-- Moment med `m.niva` har E/C/A (minst 4 mallar per nivå; testet kräver det). Gamla `m.uppg` räknas som C. Moment utan `niva` har ingen väljare. Än så länge bara Åk 9; övriga 88 moment tas i en senare PR.
-- Övningskortet visar en uppgift i taget (`makeTask`/`newTask`), knappar: Kontrollera svar, Visa tips, Visa fullständig lösning, Ny uppgift. 3 lösningar i rad (`current.stuck`) ger Fastnat-rutan med länk till `#boka`.
-- Nivåtestet (`diagItems`, `viewDiag`, `diagResult`) tar en uppgift från upp till 10 moment (E+C-poolen). Pluggpaketet (149 kr, 3 månader, texten i `PAKET` i plugga.js, bestämd av Simon) är bara en mailto-intresseanmälan, inget är låst.
-- Ny innehållsfil ska in som `<script defer>` i index.html efter kursfilerna.
+## Databas (Supabase)
+- `profiles` (id=auth.users, email, has_premium, premium_expires_at, stripe_customer_id, unlocked_via_code,
+  current_streak, last_active_date, renewal_reminder_sent), `user_progress` (user_id, course_id, topic_id =
+  'omrade/moment', difficulty E/C/A, solved_count; unik per elev+moment+nivå), `student_codes` (code VERSALER).
+- RLS: elever får bara SELECT på egna rader. Alla skrivningar via servern/SQL-funktionerna. Koderna syns aldrig.
 
 ## Starta och testa
-- `python3 -m http.server 8000` i roten → http://localhost:8000/
-- `node tests/plugga.test.js` (RUNS=300, t.ex. `RUNS=1000`) och `node tests/teori.test.js`. Ingen CI.
+- `npm install`, sedan `node scripts/dev.js` (http://localhost:3000). `.env.local` med variablerna i `.env.example`,
+  eller `STUDYCOACH_FAKE_DB=1` (användare elev-gratis/elev-premium, koden SIMON-TEST).
+- `npm test`: plugga.test (RUNS=300), teori.test, api.test, db.test (kräver PGHOST/PGPORT/PGUSER, annars hoppas den över).
 - Känd bugg: `parse()` tar bort mellanslag, så "2 1/2" tolkas som 10,5.

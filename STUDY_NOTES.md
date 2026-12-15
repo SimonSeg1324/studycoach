@@ -86,6 +86,9 @@ inte råkar skriva över varandras variabler.
 
 ## 4. Hur filerna hänger ihop
 
+> Sedan kapitel 11 ligger webbsidan i `public/`, serverfunktionerna i `api/` och kursinnehållet i `lib/innehall/`
+> (bara på servern). Liknelsen nedan gäller fortfarande; kapitel 11 visar den nya delen av huset.
+
 Tänk på sajten som ett **hus**:
 
 - `index.html` är **huset med alla rum**. Varje "sida" (Hem, Plugga, Om mig, Priser …) är egentligen
@@ -177,13 +180,27 @@ Steg för steg:
 | **Test** | Ett program som kontrollerar att ett annat program gör rätt. |
 | **Tolerans** | Hur mycket ett svar får avvika från facit och ändå räknas som rätt. |
 | **SaaS** | Software as a Service: programvara som används via webben, ofta med konton och abonnemang. |
+| **Vercel** | Webbhotell som visar `public/` och kör funktionerna i `api/`. Se kapitel 11. |
+| **Serverless function** | En funktion på servern som bara körs när någon anropar den. Se 11.2. |
+| **PostgreSQL (Postgres)** | Databasen vi använder: tabeller med strikta regler. Se 11.3. |
+| **Supabase** | Tjänst som ger oss Postgres + inloggning färdigt. |
+| **Supabase Auth** | Inloggningsdelen: konton, lösenord, Google-inloggning. Se 11.4. |
+| **JWT** | Elevens digitala inträdesarmband, skickas med varje anrop. Se 11.5. |
+| **RLS (Row Level Security)** | Regler i databasen om vem som får se vilka rader. Se 11.6. |
+| **Miljövariabel** | En inställning (t.ex. en nyckel) som ligger på servern i stället för i koden. |
+| **anon-nyckel / service_role-nyckel** | Den publika nyckeln (får synas) / huvudnyckeln (bara på servern, aldrig i koden). |
+| **Transaktion** | Flera databasändringar som sker allt-eller-inget. |
+| **Betalvägg (paywall)** | Rutan som visas i stället för uppgifterna när man saknar pass. |
 
 ## 8. Hur man startar projektet
 
-1. Öppna en terminal i projektmappen.
-2. Kör `python3 -m http.server 8000` (Pythons inbyggda minimala webbserver) och öppna http://localhost:8000/.
-3. Kör testerna med `node tests/plugga.test.js` och `node tests/teori.test.js`. Node är JavaScript
-   utanför webbläsaren, ungefär som när du kör `python fil.py`.
+1. Öppna en terminal i projektmappen och kör `npm install` en gång (hämtar Supabase-biblioteket, som `pip install`).
+2. Kör `node scripts/dev.js` och öppna http://localhost:3000/. Den lokala servern visar `public/` och kör
+   API-funktionerna i `api/`, precis som Vercel. Utan inställningar fungerar gratis moment och nivåtest.
+   Med `STUDYCOACH_FAKE_DB=1` före kommandot får man en låtsasdatabas i minnet för att prova konton.
+3. Kör alla tester med `npm test`. Node är JavaScript utanför webbläsaren, ungefär som när du kör `python fil.py`.
+
+(Före kapitel 11 räckte `python3 -m http.server`, men nu behövs en server som kan köra API:t.)
 
 ## 9. Så kan du beskriva projektet
 
@@ -272,10 +289,142 @@ publiceras med GitHub Pages, och nu bygger jag vidare mot en version med konton.
 
 ---
 
-## 11. Logg
+## 11. Backend-grunden: Vercel, Supabase, konton och pass
+
+Nu får Studycoach en **freemium-modell**: nivåtestet och ett introduktionsmoment per kurs (t.ex. Åk 9 – Mönster
+och talföljder) är gratis utan inloggning. Alla andra moment kräver ett aktivt **pass** (`has_premium = true` och
+ett slutdatum som inte har passerat). Teorin är fortfarande fri att läsa.
+
+Det svåra med betalinnehåll är att **allt som skickas till webbläsaren kan läsas av vem som helst**
+(högerklick, "Visa källa"). Förut låg alla uppgiftsgeneratorer i webbläsaren. Därför flyttade vi dem till servern.
+
+```
+Webbläsaren (public/)                 Vercel (api/ + lib/)                  Supabase
+─────────────────────                 ────────────────────                  ────────
+katalog.js: kurser + teori            /api/generate-task ─── kollar ───►    Auth: är JWT:n äkta?
+konto.js:   inloggning, JWT  ──────►  /api/record-progress                  Postgres: profiles,
+plugga.js:  visar, rättar             /api/redeem-code    ─── skriver ──►   user_progress,
+                                      /api/diagnostic (gratis)              student_codes (+ RLS)
+                                      lib/innehall: generatorerna
+```
+
+### 11.1 Vad som hände med filerna
+- `public/` = allt som skickas till webbläsaren (förut låg det i roten).
+- `lib/innehall/` = läroböckerna med generatorerna. **Ligger bara på servern.** Webbläsaren får en katalog
+  (`katalog.js`) med namn och teori, men utan uppgifter, och hämtar en färdig uppgift i taget som JSON.
+- `api/` = serverfunktionerna. `supabase/migrations/` = databasens ritning i SQL.
+
+### 11.2 Vercel Serverless Functions
+**Liknelse:** en foodtruck som bara tänder spisen när någon beställer. Du hyr ingen restaurang som står varm
+dygnet runt; Vercel startar din funktion när ett anrop kommer och stänger av den när det är tyst.
+
+**Python-jämförelse:** varje fil i `api/` är i princip en enda funktion:
+```python
+def generate_task(request):          # api/generate-task.js
+    fraga = json.loads(request.body) # {"kurs": "ak9", "omrade": "geometri", ...}
+    if not gratis(fraga) and not har_pass(request): return 403, {"fel": "kraver-pass"}
+    return 200, ny_uppgift(fraga)
+```
+Vercel gör adressen `/api/generate-task` av filnamnet.
+
+**Matte:** funktionen är *tillståndslös*, som en ren funktion $f(\text{fråga}) = \text{svar}$. Den minns ingenting
+mellan två anrop. Allt som ska kommas ihåg (framsteg, streak, pass) måste därför ligga i databasen.
+
+### 11.3 PostgreSQL
+**Liknelse:** ett arkivskåp med Excel-ark där varje kolumn har strikta regler: `difficulty` *måste* vara E, C eller A,
+`solved_count` får aldrig bli negativt. Databasen vägrar spara något som bryter mot reglerna.
+
+**Python-jämförelse:** en tabell är som en lista med dicts, men med regler och snabb sökning:
+```python
+user_progress = [{"user_id": "u1", "course_id": "ak9", "topic_id": "geometri/pythagoras", "difficulty": "A", "solved_count": 3}]
+```
+Våra tre tabeller: `profiles` (en rad per elev: pass, streak), `user_progress` (en rad per elev + moment + nivå)
+och `student_codes` (Simons elevkoder).
+
+**Matte:** `user_progress` är en funktion $(\text{elev}, \text{kurs}, \text{moment}, \text{nivå}) \mapsto \text{antal lösta}$.
+Regeln `unique (user_id, course_id, topic_id, difficulty)` ser till att det verkligen *är* en funktion: varje
+indata har högst ett värde. En **transaktion** är "allt eller inget": antingen sparas både framsteget och streaken, eller ingetdera.
+
+### 11.4 Supabase Auth
+**Liknelse:** passkontoret. Supabase kontrollerar vem du är (e-post + lösenord, eller "Google går i god för dig")
+och ger dig ett inträdesarmband (JWT). Lösenord sparas aldrig i klartext, bara som en hash (en enkelriktad funktion).
+
+Google-inloggning går via en omväg: eleven skickas till Google, loggar in där och kommer tillbaka till sidan med en
+engångskod (`?code=...`) som byts mot en inloggning. Det kallas **PKCE** och gör att koden är värdelös för någon annan.
+När en elev registrerar sig skapar en trigger i databasen automatiskt raden i `profiles` (has_premium = false).
+
+### 11.5 JWT-tokens
+**Liknelse:** ett armband på en festival. Vakten (servern) tittar på armbandet i stället för att ringa passkontoret varje gång.
+Armbandet har ett utgångsdatum och en stämpel som inte går att förfalska.
+
+En JWT är tre delar: `huvud.innehåll.signatur`. Innehållet (t.ex. `"sub": "elevens-id"`) är bara kodat, **inte hemligt**,
+vem som helst kan läsa det. Det som gör den säker är signaturen.
+
+**Matte:** signaturen är ungefär $s = h(\text{innehåll}, \text{hemlig nyckel})$. Ändrar någon en enda bokstav i innehållet
+stämmer $s$ inte längre, och utan nyckeln går det inte att räkna fram en ny. I Studycoach skickar `konto.js` JWT:n i
+`Authorization: Bearer ...`, och servern frågar Supabase om den är äkta (`auth.getUser`) innan den tittar på passet.
+
+### 11.6 Row Level Security (RLS)
+**Liknelse:** en bibliotekarie som bara lämnar ut *din* låda, vem du än påstår att du är.
+
+Webbläsaren läser elevens profil och framsteg direkt från databasen. Utan RLS skulle en elev kunna be om allas rader.
+Med RLS lägger databasen själv till ett villkor på varje fråga:
+```sql
+create policy "Elever ser sina egna framsteg" on user_progress for select using (auth.uid() = user_id);
+```
+**Matte:** frågan "ge mig alla rader" blir automatiskt delmängden $\{\,r \in R : r.\text{user\_id} = u\,\}$ där $u$ är
+id:t i JWT:n. Python: `[r for r in rader if r["user_id"] == uid]`, fast det sker i databasen och går inte att hoppa över.
+
+Viktigt val: eleverna får bara **läsa**. Det finns ingen policy som låter dem skriva, annars kunde vem som helst sätta
+`has_premium = true` på sig själv. Allt som ändrar data går via `api/` med `service_role`-nyckeln, som bara finns på Vercel.
+
+### 11.7 En låst uppgift, steg för steg
+1. Eleven öppnar Pythagoras sats. `plugga.js` ser att momentet inte är gratis och frågar `konto.js` om inloggning och pass.
+2. Har eleven pass skickas `POST /api/generate-task` med JWT:n.
+3. Servern: är momentet gratis? Nej. Är JWT:n äkta (Supabase)? Ja. Är `has_premium` sant och `premium_expires_at > nu`? Ja.
+4. Servern kör generatorn i `lib/innehall/` och skickar tillbaka uppgiften som JSON (fråga, facit, tips, lösning).
+5. Eleven svarar rätt → `POST /api/record-progress` → SQL-funktionen `record_progress` räknar upp och uppdaterar streaken.
+
+Steg 1 är bara för att visa rätt sak. Det är steg 3 som skyddar innehållet: även den som fuskar i webbläsaren får 403.
+
+### 11.8 Streak och elevkod
+Streaken räknas i **svensk tid** (annars skulle en uppgift kl. 00.30 räknas till fel dag):
+```python
+if senast is None:          streak = 1
+elif senast == idag:        streak = streak        # samma dag
+elif senast == idag - 1:    streak = streak + 1    # dagen efter
+else:                       streak = 1             # uppehåll
+```
+Elevkoden löses in i SQL-funktionen `redeem_student_code`: den låser kodens rad (`select ... for update`), kontrollerar att
+koden är aktiv och inte förbrukad, räknar upp `used_count` och ger passet `now() + valid_months månader`. Har eleven redan ett
+längre pass behålls det.
+
+### 11.9 Två frågor en intervjuare kan ställa
+
+**1. "Hur skyddar du betalinnehållet? Räcker det inte att dölja knappen?"**
+> Nej, allt som skickas till webbläsaren kan läsas, så skyddet måste ligga på servern. Uppgiftsgeneratorerna ligger bara
+> på servern. Webbläsaren skickar elevens JWT till `/api/generate-task`, servern verifierar den hos Supabase och kontrollerar
+> att `has_premium` är sant och att `premium_expires_at` ligger i framtiden innan någon uppgift skapas. I databasen har jag RLS
+> så att elever bara kan läsa sina egna rader och inte skriva alls, så ingen kan ge sig själv premium. Döljer jag knappen i
+> gränssnittet är det bara för användarupplevelsen.
+
+**2. "Vad händer om två elever löser in samma engångskod exakt samtidigt?"**
+> Det är ett klassiskt race condition: båda läser `used_count = 0`, båda tror att koden är ledig. Jag löser det i databasen,
+> inte i JavaScript. Inlösningen är en SQL-funktion som körs i en transaktion och låser kodens rad med `select ... for update`,
+> så den andra förfrågan får vänta tills den första är klar och ser då att koden är förbrukad. Jag har ett test som kör hela
+> schemat mot en riktig Postgres och kontrollerar bland annat att en kod med `max_uses = 1` bara går att använda en gång.
+
+### 11.10 Hemligheter
+- `SUPABASE_ANON_KEY` är gjord för att synas i webbläsaren. RLS gör att den inte ger tillgång till mer än elevens egna rader.
+- `SUPABASE_SERVICE_ROLE_KEY` går förbi RLS. Den ligger **bara** som miljövariabel på Vercel och aldrig i koden eller i Git.
+
+---
+
+## 12. Logg
 
 | Datum | Vad vi gjorde | Varför |
 |---|---|---|
 | 2026-12-15 | Skapade grenen `feat/saas-upgrade`, gick igenom koden, skrev CLAUDE.md, ARCHITECTURE.md och den här filen. Ingen appkod ändrad. | Förbereda SaaS-uppgraderingen utan att röra det som är live. |
 | 2026-12-15 | Anpassade STUDY_NOTES efter min nivå: Python-jämförelser, liknelser och mattekopplingar. | Så att jag kan förklara projektet själv. |
 | 2026-12-15 | Ny meny med Plugga-pill, startsidesektion, ett övningskort i taget med Fastnat-ruta, nivåer E/C/A för Åk 9 (9 moment), gratis nivåtest för alla kurser och Mina framsteg. | Göra Plugga till en tydlig, interaktiv del av sajten, och få en naturlig väg från gratis övning till lektion eller betalpaket. |
+| 2026-12-15 | Backend-grunden: Vercel-struktur (`public/`, `api/`, `lib/`), Supabase-schema med RLS, inloggning (e-post + Google), betalvägg, uppgifter från servern, framsteg och streak på servern, elevkoder och Mina framsteg för inloggade. | Freemium: gratis nivåtest och ett moment per kurs, resten kräver pass. Generatorerna får inte ligga i webbläsaren. |
