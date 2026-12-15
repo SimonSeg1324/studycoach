@@ -367,3 +367,4 @@ a.card:hover{color:var(--ink)}
 .lk-mina li:first-child{border-top:0;padding-top:0}
 @media (max-width:860px){.lk-grid{grid-template-columns:minmax(0,1fr)}.lk-sum{position:static;order:-1}}
 @media (max-width:600px){.lk-form{padding:20px}.lk-tva{grid-template-columns:minmax(0,1fr)}}
+.lk-villkor{font-size:15px;line-height:1.55;color:var(--ink2);background:var(--card);border:1px solid var(--line);border-left:3px solid var(--blue);border-radius:var(--r-sm);padding:14px 18px;max-width:75ch}

@@ -10,6 +10,8 @@
   var LP = window.Lektionspaket || { minuter: 60, paket: [] };
   var SID = 'studycoach-lektion-session', FORM = 'studycoach-lektion-formular';
   var root = null, tackTok = 0;
+  // villkor för paket enligt Simon (15 dec 2026); samma text står under priskorten i index.html
+  var VILLKOR = 'Paketen gäller i 12 månader från köp. Fri ombokning fram till 24 timmar före lektion. 14 dagars ångerrätt på oanvända lektioner; vid senare avbrott återbetalas oanvända lektioner med avdrag för genomförda lektioner till styckpris (370 kr).';
 
   // Tillbaka från Stripe: ?lektion=klar&session_id=cs_... eller ?lektion=avbruten&paket=... skrivs om till hash-sidor
   // (innan routern i index.html läser adressen).
@@ -101,7 +103,7 @@
         '<div class="kv"><span>Lektioner</span><span>' + v.antal + ' × ' + LP.minuter + ' min</span></div>' +
         (v.antal > 1 ? '<div class="kv"><span>Per lektion</span><span>' + kr(perLektion(v)) + '</span></div>' : '') +
         '<div class="kv lk-total"><span>Att betala</span><span>' + kr(v.pris) + '</span></div>' +
-        '<span class="muted" style="font-size:14px">Engångsbetalning. Avbokning senast 24 timmar innan en lektion är kostnadsfri, <a href="#boka">se avbokningsregler</a>.</span>' +
+        '<span class="muted" style="font-size:14px">Engångsbetalning. ' + (v.antal > 1 ? VILLKOR + ' ' : 'Avbokning senast 24 timmar innan är kostnadsfri. ') + '<a href="#boka">Se avbokningsregler</a>.</span>' +
         '<span class="muted" style="font-size:14px">Ny elev? Börja gärna med en <a href="#intro">gratis introlektion</a>.</span>';
       history.replaceState(null, '', '#lektion/' + v.id + (avbruten ? '/avbruten' : ''));
     }
