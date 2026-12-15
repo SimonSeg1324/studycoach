@@ -141,7 +141,9 @@
   var KEY = 'studycoach-plugga-v1';
   var progress = {};
   try { progress = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { progress = {}; }
-  function save() { try { localStorage.setItem(KEY, JSON.stringify(progress)); } catch (e) {} }
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(progress)); } catch (e) {} syncNav(); }
+  // knappen "Mina framsteg" i menyn visas först när eleven har gjort något
+  function syncNav() { if (typeof document === 'undefined') return; var el = document.getElementById('nav-framsteg'); if (el) el.hidden = !Object.keys(progress).length; }
   function mkey(k, o, m) { return k.id + '/' + o.id + '/' + m.id; }
   function rightCount(k, o, m) { return (progress[mkey(k, o, m)] || 0); }
   var KLAR = 3;
@@ -274,12 +276,14 @@
   function modeTabs(mode, kId) {
     var tail = kId ? '/' + kId : '';
     return '<div class="pl-modes" role="tablist" aria-label="Välj del">' +
-      '<a role="tab" href="#plugga' + tail + '" class="' + (mode === 'teori' ? '' : 'on') + '" aria-selected="' + (mode !== 'teori') + '">Träna</a>' +
-      '<a role="tab" href="#plugga/teori' + tail + '" class="' + (mode === 'teori' ? 'on' : '') + '" aria-selected="' + (mode === 'teori') + '">Teori</a></div>';
+      '<a role="tab" href="#plugga' + tail + '" class="' + (mode === 'teori' || mode === 'nivatest' ? '' : 'on') + '" aria-selected="' + (mode !== 'teori' && mode !== 'nivatest') + '">Träna</a>' +
+      '<a role="tab" href="#plugga/teori' + tail + '" class="' + (mode === 'teori' ? 'on' : '') + '" aria-selected="' + (mode === 'teori') + '">Teori</a>' +
+      '<a role="tab" href="#plugga/nivatest' + tail + '" class="' + (mode === 'nivatest' ? 'on' : '') + '" aria-selected="' + (mode === 'nivatest') + '">Nivåtest</a></div>';
   }
 
   // Simons pluggtips: visas överst när man väljer kurs
   var TIPS = [
+    { t: 'Börja med ett gammalt prov eller ett diagnostiskt test', d: 'Det bästa sättet att börja plugga inför ett prov är att göra ett gammalt prov eller ett diagnostiskt test. Då ser du vad du behöver träna mest på i stället för att gissa.', link: 'Gör det gratis nivåtestet', href: '#plugga/nivatest' },
     { t: 'Kort och fokuserat slår långt', d: 'En timme med full fokus och mobilen i ett annat rum ger ofta mer än fyra timmar med den bredvid dig.' },
     { t: 'Förstå varför, inte bara hur', d: 'Försök verkligen förstå teorin bakom. Den som förstår en formel behöver inte plugga in den rakt upp och ner.' },
     { t: 'Se matten som ett pussel', d: 'Tänk på en uppgift som ett korsord eller ett pussel. Det är lite roligt att hitta vägen fram.' },
@@ -289,7 +293,7 @@
   function tipsBlock() {
     return '<aside class="pl-tips" aria-label="Simons pluggtips"><div class="pl-tips-head"><span class="eyebrow">Innan du börjar</span><h2 class="pl-tips-title">Simons pluggtips</h2></div>' +
       '<ol class="pl-tips-list">' + TIPS.map(function (x, i) {
-        return '<li><span class="pl-tips-n">' + (i + 1) + '</span><div><b>' + esc(x.t) + '</b><p>' + esc(x.d) + '</p></div></li>';
+        return '<li><span class="pl-tips-n">' + (i + 1) + '</span><div><b>' + esc(x.t) + '</b><p>' + esc(x.d) + '</p>' + (x.link ? '<a class="pl-tips-link" href="' + x.href + '">' + esc(x.link) + '</a>' : '') + '</div></li>';
       }).join('') + '</ol></aside>';
   }
 
@@ -360,6 +364,7 @@
           : '<span class="pl-meta"><span class="pl-tag' + (s.done === s.total ? ' done' : '') + '">' + s.done + '/' + s.total + ' klara</span>' + bar(s) + '</span></a>');
     });
     html += '</div>';
+    if (!teori) html += '<p style="font-size:15px">Osäker på var du ska börja? <a href="#plugga/nivatest/' + k.id + '">Gör det gratis nivåtestet för ' + esc(k.namn) + '</a>.</p>';
     var np = !teori && NP.filter(function (n) { return n.id === k.id; })[0];
     if (np) html += '<p style="font-size:15px">Inför provet: <a href="' + np.href + '" target="_blank" rel="noopener">gamla nationella prov för ' + esc(np.t) + ' ↗</a></p>';
     html += '</div></section>';
@@ -437,25 +442,42 @@
       '</aside></div></div></section>';
     root.innerHTML = html;
     if (current.obs) current.obs.disconnect();
-    current = { k: k, o: o, m: m, streak: 0, num: 0, queue: [] };
+    current = { k: k, o: o, m: m, streak: 0, num: 0, queue: [], stuck: 0 };
     startTasks();
   }
 
-  /* ---------- uppgifter ----------
-   * Uppgifterna visas som en lång lista med kort. Ordningen slumpas vid varje besök,
-   * och fler kort laddas när man scrollar ner (eller trycker på "Fler uppgifter"). */
-  var FORSTA = 5, PER_LADDNING = 5;
+  /* ---------- nivåer ----------
+   * Ett moment kan ha uppgifter per nivå: m.niva = { E: [...], C: [...], A: [...] }, satt med
+   * Plugga.nivaer('kurs/omrade/moment', {...}). Moment utan nivåer använder m.uppg som förut.
+   * Äldre uppgifter i m.uppg räknas som C-nivå när momentet har nivåer. */
+  var NIV = {
+    E: { namn: 'E-nivå', kort: 'Grunder', beskr: 'Grundläggande beräkningar och raka standarduppgifter.' },
+    C: { namn: 'C-nivå', kort: 'Tillämpa', beskr: 'Baklängesproblem, ekvationstänk och vardagsnära textuppgifter.' },
+    A: { namn: 'A-nivå', kort: 'Resonera', beskr: 'Resonemang, algebraiska uttryck och flerstegsproblem.' }
+  };
+  Plugga.NIV = NIV;
+  var NKEY = 'studycoach-plugga-niva';
+  function savedLevel() { try { var v = localStorage.getItem(NKEY); if (NIV[v]) return v; } catch (e) {} return 'E'; }
+  function saveLevel(v) { try { localStorage.setItem(NKEY, v); } catch (e) {} }
+  Plugga.nivaer = function (path, sets) {
+    var p = path.split('/'), m = findMoment(findArea(findCourse(p[0]), p[1]), p[2]);
+    if (!m) throw new Error('Okänt moment: ' + path);
+    m.niva = sets;
+  };
+  // lvl: 'E' | 'C' | 'A', eller 'EC' (nivåtestet: E och C blandat)
+  function pool(m, lvl) {
+    if (!m.niva) return m.uppg;
+    var n = m.niva;
+    if (lvl === 'EC') return (n.E || []).concat(n.C || [], m.uppg);
+    var p = (n[lvl] || []).slice();
+    return lvl === 'C' ? p.concat(m.uppg) : p;
+  }
+  Plugga.pool = pool;
 
-  function makeTask() {
-    var list = current.m.uppg, item;
-    if (current.queue.length) item = current.queue.shift();
-    else {
-      var gens = list.filter(function (x) { return typeof x === 'function'; });
-      item = gens.length ? H.pick(gens) : H.pick(list);
-    }
+  // gör en uppgift av en mall (objekt eller generatorfunktion); blandar flervalsalternativen
+  function build(item) {
     var t = typeof item === 'function' ? item(H) : item;
     if (t.val && !t.ordnad) {
-      // blanda svarsalternativen så att rätt svar inte alltid står på samma plats
       var order = H.shuffle(t.val.map(function (_, i) { return i; }));
       var copy = {}; for (var key in t) copy[key] = t[key];
       copy.val = order.map(function (i) { return t.val[i]; });
@@ -464,31 +486,61 @@
     }
     return t;
   }
+  Plugga.build = build;
 
-  function startTasks() {
-    // varje uppgift i listan kommer en gång i slumpad ordning, sedan slumpas nya varianter
-    current.queue = H.shuffle(current.m.uppg.slice());
-    current.num = 0;
-    var wrap = document.getElementById('pl-task-wrap');
-    wrap.innerHTML = '<div class="pl-tasks-head"><span class="display" style="font-size:24px">Träna</span><span class="pl-streak" id="pl-streak" hidden></span></div>' +
-      '<div id="pl-tasks" class="pl-tasks"></div>' +
-      '<button type="button" class="btn btn-g" id="pl-more" style="align-self:center">Fler uppgifter ↓</button>' +
-      '<p class="muted" style="font-size:14px;text-align:center">Uppgifterna slumpas om varje gång du går in här, så det tar aldrig slut.</p>';
-    document.getElementById('pl-more').onclick = function () { addTasks(PER_LADDNING); };
-    addTasks(FORSTA);
-    if (window.IntersectionObserver) {
-      if (current.obs) current.obs.disconnect();
-      current.obs = new IntersectionObserver(function (es) {
-        if (es[0].isIntersecting && current.num < 60) addTasks(PER_LADDNING);
-      }, { rootMargin: '300px' });
-      current.obs.observe(document.getElementById('pl-more'));
+  /* ---------- övningskortet: en uppgift i taget ---------- */
+  var STUCK = 3;
+  function makeTask() {
+    if (!current.queue.length) {
+      // varje mall används en gång innan någon upprepas, och aldrig samma två gånger i rad
+      var q = H.shuffle(pool(current.m, current.niva));
+      if (q.length > 1 && q[0] === current.last) q.push(q.shift());
+      current.queue = q;
     }
+    current.last = current.queue.shift();
+    return build(current.last);
   }
 
-  function addTasks(n) {
+  function levelPicker() {
+    var html = '<div class="pl-levels" role="group" aria-label="Välj nivå">';
+    ['E', 'C', 'A'].forEach(function (v) {
+      html += '<button type="button" class="pl-level' + (v === current.niva ? ' on' : '') + '" data-v="' + v + '" aria-pressed="' + (v === current.niva) + '"><b>' + NIV[v].namn + '</b><span>' + NIV[v].kort + '</span></button>';
+    });
+    return html + '</div><p class="muted pl-level-desc" id="pl-ldesc">' + NIV[current.niva].beskr + '</p>';
+  }
+
+  function startTasks() {
+    current.niva = current.m.niva ? savedLevel() : null;
+    current.queue = [];
+    var wrap = document.getElementById('pl-task-wrap');
+    wrap.innerHTML = '<div class="pl-tasks-head"><span class="display" style="font-size:24px">Träna</span><span class="pl-streak" id="pl-streak" hidden></span></div>' +
+      (current.niva ? levelPicker() : '') + '<div id="pl-tasks" class="pl-tasks"></div>';
+    wrap.querySelectorAll('.pl-level').forEach(function (b) {
+      b.onclick = function () {
+        var v = b.getAttribute('data-v');
+        if (v === current.niva) return;
+        current.niva = v; current.queue = []; current.num = 0; current.streak = 0; setStreak();
+        saveLevel(v);
+        wrap.querySelectorAll('.pl-level').forEach(function (x) {
+          var on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-pressed', on);
+        });
+        document.getElementById('pl-ldesc').textContent = NIV[v].beskr;
+        newTask(false);
+      };
+    });
+    newTask(false);
+  }
+
+  function newTask(focus) {
     var box = document.getElementById('pl-tasks');
     if (!box) return;
-    for (var i = 0; i < n; i++) box.appendChild(taskCard(makeTask(), ++current.num));
+    var card = taskCard(makeTask(), ++current.num);
+    box.innerHTML = '';
+    box.appendChild(card);
+    if (focus) {
+      card.focus({ preventScroll: true });
+      if (card.getBoundingClientRect().top < 90 && window.SC) window.SC.scrollToEl(card, 96);
+    }
   }
 
   function setStreak() {
@@ -498,32 +550,58 @@
     el.textContent = current.streak + ' rätt i rad';
   }
 
-  function taskCard(t, nr) {
-    var st = { wrong: 0, revealed: false, solved: false, sel: null };
-    var card = document.createElement('div');
-    card.className = 'pl-task';
-    var inputs;
+  // inmatningsfält eller flervalsknappar för en uppgift (används av övningskortet och nivåtestet)
+  function answerHtml(t, uid) {
     if (t.val) {
-      inputs = '<div class="pl-mc' + (t.ordnad ? ' row' : '') + '" role="radiogroup" aria-label="Svarsalternativ">' + t.val.map(function (v, i) {
+      return '<div class="pl-mc' + (t.ordnad ? ' row' : '') + '" role="radiogroup" aria-label="Svarsalternativ">' + t.val.map(function (v, i) {
         return '<button type="button" class="pl-opt" role="radio" aria-checked="false" data-i="' + i + '">' + (t.ordnad ? '' : '<span class="k">' + 'ABCDEF'[i] + '</span>') + '<span>' + tx(v) + '</span></button>';
       }).join('') + '</div>';
-    } else {
-      inputs = '<div class="pl-fields">' + t.svar.map(function (f, i) {
-        var id = 'pl-in-' + nr + '-' + i;
-        return '<label class="pl-field" for="' + id + '"><span>' + tx(f.etikett || '') + '</span><input id="' + id + '" type="text" inputmode="text" autocomplete="off" spellcheck="false" aria-label="Svar ' + (i + 1) + ' på uppgift ' + nr + '">' + (f.efter ? '<span>' + tx(f.efter) + '</span>' : '') + '</label>';
-      }).join('') + '</div>' +
-      '<span class="pl-format">' + tx(t.format || 'Svara med ett tal. Bråk som 3/4 och decimaltal som 0,75 går bra.') + '</span>';
     }
+    return '<div class="pl-fields">' + t.svar.map(function (f, i) {
+      var id = uid + '-' + i;
+      return '<label class="pl-field" for="' + id + '"><span>' + tx(f.etikett || '') + '</span><input id="' + id + '" type="text" inputmode="text" autocomplete="off" spellcheck="false" aria-label="Svar ' + (i + 1) + '">' + (f.efter ? '<span>' + tx(f.efter) + '</span>' : '') + '</label>';
+    }).join('') + '</div>' +
+      '<span class="pl-format">' + tx(t.format || 'Svara med ett tal. Bråk som 3/4 och decimaltal som 0,75 går bra.') + '</span>';
+  }
+  // läser av svaret: {s: 'tom' | 'ogiltigt' | 'klart', ok, per}
+  function readAnswer(card, t, sel) {
+    if (t.val) return sel == null ? { s: 'tom' } : { s: 'klart', ok: sel === t.ratt };
+    var ins = card.querySelectorAll('.pl-field input');
+    var vals = Array.prototype.map.call(ins, function (x) { return x.value; });
+    if (vals.some(function (v) { return v.trim() === ''; })) return { s: 'tom', flera: ins.length > 1 };
+    if (vals.some(function (v) { return isNaN(parse(v)); })) return { s: 'ogiltigt' };
+    var res = check(t, vals);
+    return { s: 'klart', ok: res.ok, per: res.per, ins: ins };
+  }
+  function wireOptions(card, st, onPick) {
+    card.querySelectorAll('.pl-opt').forEach(function (b) {
+      b.onclick = function () {
+        if (st.solved) return;
+        card.querySelectorAll('.pl-opt').forEach(function (x) { x.classList.remove('sel', 'bad'); x.setAttribute('aria-checked', 'false'); });
+        b.classList.add('sel'); b.setAttribute('aria-checked', 'true');
+        st.sel = +b.getAttribute('data-i');
+        if (onPick) onPick();
+      };
+    });
+  }
+
+  function taskCard(t, nr) {
+    var st = { wrong: 0, solved: false, sel: null, tip: 0, sol: false };
+    var hints = [].concat(t.tips || 'Gå tillbaka till teorin ovanför och leta efter ett liknande exempel.');
+    var card = document.createElement('div');
+    card.className = 'pl-task';
+    card.tabIndex = -1;
     card.innerHTML = '<div class="pl-task-head"><span class="display">Uppgift ' + nr + '</span>' +
       (t.typ === 'felet' ? '<span class="pl-tag felet">Hitta felet</span>' : '') + (t.graf ? '<span class="pl-tag graf">Graf</span>' : '') + '</div>' +
-      '<div class="pl-q">' + tx(t.q, t.typ === 'felet') + '</div>' + inputs +
+      '<div class="pl-q">' + tx(t.q, t.typ === 'felet') + '</div>' + answerHtml(t, 'pl-in-' + nr) +
       '<div class="pl-feedback" role="status" aria-live="polite"></div>' +
-      '<div class="pl-actions">' + (t.val ? '' : '<button type="button" class="btn btn-p btn-sm" data-a="svara">Svara</button>') +
+      '<div class="pl-actions"><button type="button" class="btn btn-p btn-sm" data-a="svara"' + (t.val ? ' disabled' : '') + '>Kontrollera svar</button>' +
       '<button type="button" class="btn btn-g btn-sm" data-a="tips">Visa tips</button>' +
-      '<button type="button" class="btn btn-g btn-sm" data-a="losning">Visa lösning</button></div>' +
-      '<div class="pl-extra"></div>';
+      '<button type="button" class="btn btn-g btn-sm" data-a="losning">Visa fullständig lösning</button>' +
+      '<button type="button" class="btn btn-g btn-sm pl-new" data-a="ny">Ny uppgift</button></div>' +
+      '<div class="pl-extra"><div data-x="tips"></div><div data-x="losning"></div><div data-x="fastnat"></div></div>';
 
-    var fb = card.querySelector('.pl-feedback'), extra = card.querySelector('.pl-extra');
+    var fb = card.querySelector('.pl-feedback');
     var q = function (sel) { return card.querySelector(sel); };
 
     function finish() {
@@ -534,19 +612,15 @@
 
     function submit() {
       if (st.solved) return;
-      var ok, res;
+      var r = readAnswer(card, t, st.sel);
+      if (r.s === 'tom') { fb.className = 'pl-feedback'; fb.textContent = 'Fyll i ' + (r.flera ? 'alla rutor' : 'ditt svar') + ' först.'; return; }
+      if (r.s === 'ogiltigt') { fb.className = 'pl-feedback bad'; fb.textContent = 'Det där kunde jag inte läsa som ett tal. Skriv t.ex. 12, −3, 0,5 eller 3/4.'; return; }
+      var ok = r.ok;
       if (t.val) {
-        if (st.sel == null) return;
-        ok = st.sel === t.ratt;
         var btn = q('.pl-opt[data-i="' + st.sel + '"]');
         btn.classList.remove('sel'); btn.classList.add(ok ? 'ok' : 'bad');
       } else {
-        var ins = card.querySelectorAll('.pl-field input');
-        var vals = Array.prototype.map.call(ins, function (x) { return x.value; });
-        if (vals.some(function (v) { return v.trim() === ''; })) { fb.className = 'pl-feedback'; fb.textContent = 'Fyll i ' + (ins.length > 1 ? 'alla rutor' : 'ditt svar') + ' först.'; return; }
-        if (vals.some(function (v) { return isNaN(parse(v)); })) { fb.className = 'pl-feedback bad'; fb.textContent = 'Det där kunde jag inte läsa som ett tal. Skriv t.ex. 12, −3, 0,5 eller 3/4.'; return; }
-        res = check(t, vals); ok = res.ok;
-        ins.forEach(function (x, i) { x.classList.remove('ok', 'bad'); x.classList.add(res.per[i] ? 'ok' : 'bad'); });
+        r.ins.forEach(function (x, i) { x.classList.remove('ok', 'bad'); x.classList.add(r.per[i] ? 'ok' : 'bad'); });
       }
       card.classList.remove('ok', 'bad'); void card.offsetWidth;
       if (ok) {
@@ -555,64 +629,59 @@
         fb.className = 'pl-feedback ok';
         fb.innerHTML = '<span class="pl-badge">' + ICON_OK + '</span><span>' + H.pick(PRAISE) + '</span>';
         burst(card);
-        current.streak++; setStreak();
+        current.streak++; current.stuck = 0; setStreak();
         var key = mkey(current.k, current.o, current.m);
         progress[key] = (progress[key] || 0) + 1; save();
-        if (!q('.pl-reveal.sol')) {
-          var cmp = document.createElement('button');
-          cmp.type = 'button'; cmp.className = 'btn btn-g btn-sm'; cmp.style.alignSelf = 'flex-start';
-          cmp.textContent = 'Jämför med lösningen';
-          cmp.onclick = function () { cmp.remove(); showSol(); };
-          extra.appendChild(cmp);
-        }
       } else {
         st.wrong++; current.streak = 0; setStreak();
         card.classList.add('bad');
         fb.className = 'pl-feedback bad';
-        var msg = st.wrong === 1 ? 'Inte riktigt. Försök igen, eller ta ett tips.' : 'Fortfarande fel. Kolla tipset eller visa hela lösningen.';
-        if (!t.val && res && t.svar.length > 1 && res.per.some(Boolean)) msg = 'Delvis rätt, de gröna rutorna stämmer. ' + msg;
+        var msg = st.wrong === 1 ? 'Inte riktigt. Försök igen, eller ta ett tips.' : 'Fortfarande fel. Ta ett tips eller visa den fullständiga lösningen.';
+        if (!t.val && r.per.length > 1 && r.per.some(Boolean)) msg = 'Delvis rätt, de gröna rutorna stämmer. ' + msg;
         fb.innerHTML = '<span class="pl-badge">' + ICON_BAD + '</span><span>' + msg + '</span>';
       }
     }
 
+    // tips: en ledtråd i taget, ledtråd 2 går längre än ledtråd 1 men avslöjar aldrig svaret
     function showTip() {
-      if (q('.pl-reveal.tip')) return;
-      st.revealed = true;
-      var d = document.createElement('div');
-      d.className = 'pl-reveal tip';
-      d.innerHTML = '<span class="lbl">Tips</span>' + tx(t.tips || 'Gå tillbaka till teorin ovanför och leta efter ett liknande exempel.', true);
-      extra.insertBefore(d, extra.firstChild);
+      if (st.tip >= hints.length) return;
+      st.tip++;
+      var d = q('[data-x="tips"]');
+      d.innerHTML = '<div class="pl-reveal tip"><span class="lbl">Tips' + (hints.length > 1 ? ' ' + st.tip + ' av ' + hints.length : '') + '</span>' +
+        (st.tip === 1 ? tx(hints[0], true) : '<ol>' + hints.slice(0, st.tip).map(function (h) { return '<li>' + tx(h, true) + '</li>'; }).join('') + '</ol>') + '</div>';
+      var b = q('[data-a="tips"]');
+      if (st.tip >= hints.length) b.disabled = true; else b.textContent = 'Nästa tips';
     }
 
     function showSol() {
-      if (q('.pl-reveal.sol')) return;
-      var d = document.createElement('div');
-      d.className = 'pl-reveal sol';
-      d.innerHTML = '<span class="lbl">Lösning</span>' + tx(t.losning, true) + (t.val ? '<p style="margin-top:8px"><b>Rätt svar: ' + (t.ordnad ? tx(t.val[t.ratt]) : 'ABCDEF'[t.ratt]) + '</b></p>' : '');
-      extra.appendChild(d);
+      if (st.sol) return;
+      st.sol = true;
+      q('[data-x="losning"]').innerHTML = '<div class="pl-reveal sol"><span class="lbl">Fullständig lösning</span>' + tx(t.losning, true) +
+        (t.val ? '<p style="margin-top:8px"><b>Rätt svar: ' + (t.ordnad ? tx(t.val[t.ratt]) : 'ABCDEF'[t.ratt]) + '</b></p>' : '') + '</div>';
+      q('[data-a="losning"]').disabled = true;
       if (!st.solved) {
         current.streak = 0; setStreak();
+        current.stuck++;
         if (t.val) { var b = q('.pl-opt[data-i="' + t.ratt + '"]'); if (b) b.classList.add('ok'); }
         finish();
+        // Fastnat: tre eller fler lösningar i rad utan eget rätt svar emellan
+        if (current.stuck >= STUCK) {
+          q('[data-x="fastnat"]').innerHTML = '<div class="pl-stuck"><div><b>Verkar ' + esc(current.m.namn.toLowerCase()) + ' klurigt?</b>' +
+            '<p>Boka en gratis 30-minuters genomgång med Simon så knäcker vi det tillsammans.</p></div>' +
+            '<a class="btn btn-p btn-sm" href="#boka">Boka genomgången</a></div>';
+        }
       }
     }
 
-    var sb = q('[data-a="svara"]'); if (sb) sb.onclick = submit;
+    q('[data-a="svara"]').onclick = submit;
     q('[data-a="tips"]').onclick = showTip;
     q('[data-a="losning"]').onclick = showSol;
+    q('[data-a="ny"]').onclick = function () { newTask(true); };
     card.querySelectorAll('.pl-field input').forEach(function (inp) {
       inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); submit(); } });
       inp.addEventListener('input', function () { inp.classList.remove('ok', 'bad'); });
     });
-    card.querySelectorAll('.pl-opt').forEach(function (b) {
-      b.onclick = function () {
-        if (st.solved) return;
-        card.querySelectorAll('.pl-opt').forEach(function (x) { x.classList.remove('sel', 'bad'); x.setAttribute('aria-checked', 'false'); });
-        b.classList.add('sel'); b.setAttribute('aria-checked', 'true');
-        st.sel = +b.getAttribute('data-i');
-        submit();
-      };
-    });
+    wireOptions(card, st, function () { q('[data-a="svara"]').disabled = false; });
     return card;
   }
 
@@ -635,6 +704,133 @@
 
   var PRAISE = ['Rätt! Snyggt jobbat.', 'Helt rätt!', 'Rätt, du har koll på det här.', 'Precis! Fortsätt så.', 'Rätt svar!'];
 
+  /* ---------- nivåtest (gratis, utan inloggning) ----------
+   * En uppgift från vart och ett av upp till 10 moment i kursen, spridda över områdena.
+   * Ingen återkoppling under testet. Resultatsidan visar vad som satt och vad som behöver övas. */
+  var DIAG_N = 10, diag = null;
+  var PAKET_MAIL = 'mailto:simon.segerstedt2@gmail.com?subject=' + encodeURIComponent('Intresse för pluggpaketet (149 kr)') +
+    '&body=' + encodeURIComponent('Hej Simon! Jag vill gärna veta mer om pluggpaketet.');
+
+  // text enligt Simon (15 dec 2026)
+  var PAKET = [
+    'Obegränsat med dynamiska matteuppgifter i alla kurser (Åk 7–9 och Matte 1–5)',
+    'Uppgifter anpassade efter E-, C- och A-nivå med stegvisa tips och fullständiga lösningar',
+    'Diagnostiska nivåtester som visar vad du behöver träna mest på inför prov',
+    '149 kr för 3 månaders full tillgång (engångsbetalning – ingen prenumeration)'
+  ];
+
+  function diagItems(k) {
+    var all = [];
+    k.omraden.forEach(function (o, oi) { o.moment.forEach(function (m, mi) { all.push({ o: o, m: m, oi: oi, mi: mi, ord: all.length }); }); });
+    // ta första momentet i varje område, sedan andra osv., tills det är 10; visa i kursens ordning
+    var chosen = all.slice().sort(function (a, b) { return a.mi - b.mi || a.oi - b.oi; }).slice(0, DIAG_N);
+    chosen.sort(function (a, b) { return a.ord - b.ord; });
+    return chosen.map(function (x) { return { o: x.o, m: x.m, t: build(H.pick(pool(x.m, 'EC'))), ok: false }; });
+  }
+  Plugga.diagItems = diagItems;
+
+  function viewDiagStart() {
+    var html = '<section><div class="wrap" style="display:flex;flex-direction:column;gap:28px">' +
+      crumbs([{ t: 'Plugga', href: '#plugga' }, { t: 'Nivåtest' }]) +
+      '<div class="pl-top stagger"><span class="eyebrow">Gratis, ingen inloggning</span><h1 style="font-size:2.8rem">Nivåtest: se vad du behöver öva.</h1>' +
+      '<p class="lead" style="max-width:640px">Åtta till tio blandade uppgifter, en från varje del av kursen. Du ser inte facit under tiden. Efteråt får du en genomgång av vad som satt och vad du bör träna mer på.</p></div>' +
+      modeTabs('nivatest') +
+      '<div class="grid stagger" style="grid-template-columns:repeat(auto-fit,minmax(200px,1fr))">';
+    Plugga.kurser.forEach(function (k) {
+      var n = Math.min(DIAG_N, k.omraden.reduce(function (s, o) { return s + o.moment.length; }, 0));
+      html += '<a class="card pl-course" href="#plugga/nivatest/' + k.id + '"><span class="big">' + esc(k.kort) + '</span><b>' + esc(k.namn) + '</b>' +
+        '<span class="pl-meta"><span class="pl-tag">' + n + ' uppgifter</span><span class="pl-card-arrow" style="margin-left:auto">Starta →</span></span></a>';
+    });
+    root.innerHTML = html + '</div></div></section>';
+  }
+
+  function viewDiag(k) {
+    diag = { k: k, items: diagItems(k), i: 0 };
+    diagQuestion();
+  }
+
+  function diagQuestion() {
+    var d = diag, it = d.items[d.i], t = it.t, n = d.items.length, last = d.i === n - 1;
+    root.innerHTML = '<section><div class="wrap pl-diag">' +
+      crumbs([{ t: 'Plugga', href: '#plugga' }, { t: 'Nivåtest', href: '#plugga/nivatest' }, { t: d.k.namn }]) +
+      '<div class="pl-top"><span class="eyebrow">Nivåtest · ' + esc(d.k.namn) + '</span><h1 style="font-size:2.2rem">Uppgift ' + (d.i + 1) + ' av ' + n + '</h1></div>' +
+      '<div class="pl-bar pl-diag-bar" role="progressbar" aria-label="Framsteg i nivåtestet" aria-valuemin="0" aria-valuemax="' + n + '" aria-valuenow="' + d.i + '"><i style="width:' + Math.round(100 * d.i / n) + '%"></i></div>' +
+      '<div class="pl-task" id="pl-diag-card"><div class="pl-q">' + tx(t.q, t.typ === 'felet') + '</div>' + answerHtml(t, 'pl-d') +
+      '<div class="pl-feedback" role="status" aria-live="polite"></div>' +
+      '<div class="pl-actions"><button type="button" class="btn btn-p btn-sm" data-a="nasta"' + (t.val ? ' disabled' : '') + '>' + (last ? 'Se resultatet' : 'Nästa uppgift') + '</button>' +
+      '<button type="button" class="btn btn-g btn-sm" data-a="skip">Hoppa över</button></div></div></div></section>';
+    var card = document.getElementById('pl-diag-card'), fb = card.querySelector('.pl-feedback'), st = { sel: null, solved: false };
+    function advance(ok) {
+      it.ok = ok;
+      if (last) diagResult(); else { d.i++; diagQuestion(); if (window.SC) window.SC.scrollTop(); }
+    }
+    function next() {
+      var r = readAnswer(card, t, st.sel);
+      if (r.s === 'tom') { fb.className = 'pl-feedback'; fb.textContent = 'Fyll i ' + (r.flera ? 'alla rutor' : 'ditt svar') + ', eller välj Hoppa över.'; return; }
+      if (r.s === 'ogiltigt') { fb.className = 'pl-feedback bad'; fb.textContent = 'Det där kunde jag inte läsa som ett tal. Skriv t.ex. 12, −3, 0,5 eller 3/4.'; return; }
+      advance(r.ok);
+    }
+    card.querySelector('[data-a="nasta"]').onclick = next;
+    card.querySelector('[data-a="skip"]').onclick = function () { advance(false); };
+    card.querySelectorAll('.pl-field input').forEach(function (inp) {
+      inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); next(); } });
+    });
+    wireOptions(card, st, function () { card.querySelector('[data-a="nasta"]').disabled = false; });
+  }
+
+  function diagResult() {
+    var d = diag, n = d.items.length, right = d.items.filter(function (x) { return x.ok; });
+    var good = d.items.filter(function (x) { return x.ok; }), weak = d.items.filter(function (x) { return !x.ok; });
+    var row = function (x, link) {
+      var href = '#plugga/' + d.k.id + '/' + x.o.id + '/' + x.m.id;
+      return '<li><span class="pl-res-ico ' + (x.ok ? 'ok' : 'bad') + '" aria-hidden="true">' + (x.ok ? '✓' : '✗') + '</span><span class="pl-res-txt"><b>' + esc(x.m.namn) + '</b><small>' + esc(x.o.namn) + '</small></span>' +
+        (link ? '<a class="pl-res-link" href="' + href + '">Öva</a>' : '') + '</li>';
+    };
+    var msg = right.length === n ? 'Du klarade alla delar. Det är dags för uppgifter på A-nivå.' :
+      right.length >= n * 0.7 ? 'Du har bra koll. Fokusera på delarna nedan så sitter resten.' :
+      right.length >= n * 0.4 ? 'Du har en bra grund. Det finns några delar att öva extra på.' : 'Här finns mycket att vinna. Börja med delarna nedan, ett moment i taget.';
+    root.innerHTML = '<section><div class="wrap pl-diag" style="display:flex;flex-direction:column;gap:28px">' +
+      crumbs([{ t: 'Plugga', href: '#plugga' }, { t: 'Nivåtest', href: '#plugga/nivatest' }, { t: d.k.namn }]) +
+      '<div class="pl-top"><span class="eyebrow">Resultat · ' + esc(d.k.namn) + '</span><h1 style="font-size:2.8rem">' + right.length + ' av ' + n + ' rätt</h1><p class="lead" style="max-width:620px">' + msg + '</p></div>' +
+      '<div class="pl-res">' +
+      (weak.length ? '<div class="card pl-res-col"><h2 class="display" style="font-size:26px">Öva mer på</h2><ul class="pl-res-list">' + weak.map(function (x) { return row(x, true); }).join('') + '</ul></div>' : '') +
+      (good.length ? '<div class="card pl-res-col"><h2 class="display" style="font-size:26px">Det här klarade du</h2><ul class="pl-res-list">' + good.map(function (x) { return row(x, false); }).join('') + '</ul></div>' : '') +
+      '</div>' +
+      '<div class="pl-paket"><div class="pl-paket-main"><span class="display" style="font-size:34px;line-height:1.05">Lås upp hela pluggpaketet</span>' +
+      '<ul class="pl-paket-list">' + PAKET.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' +
+      '<p class="muted" style="font-size:14px">Köp är inte öppet ännu. Anmäl intresse så hör Simon av sig. Tills vidare går allt i pluggverktyget att använda gratis.</p></div>' +
+      '<div class="pl-paket-btns"><a class="btn btn-p" href="' + PAKET_MAIL + '">Anmäl intresse</a><a class="btn btn-g" href="#intro">Boka gratis introlektion</a></div></div>' +
+      '<div class="pl-actions"><button type="button" class="btn btn-g btn-sm" id="pl-diag-again">Gör om testet med nya uppgifter</button><a class="btn btn-g btn-sm" href="#plugga/nivatest">Välj annan kurs</a></div>' +
+      '</div></section>';
+    document.getElementById('pl-diag-again').onclick = function () { viewDiag(d.k); if (window.SC) window.SC.scrollTop(); };
+    if (window.SC) window.SC.scrollTop();
+  }
+
+  /* ---------- mina framsteg (sparas i webbläsaren, ingen inloggning) ---------- */
+  function viewProgress() {
+    var started = Plugga.kurser.filter(function (k) { return courseStats(k).done || k.omraden.some(function (o) { return o.moment.some(function (m) { return rightCount(k, o, m); }); }); });
+    var html = '<section><div class="wrap" style="display:flex;flex-direction:column;gap:28px">' +
+      crumbs([{ t: 'Plugga', href: '#plugga' }, { t: 'Mina framsteg' }]) +
+      '<div class="pl-top stagger"><span class="eyebrow">Mina framsteg</span><h1 style="font-size:2.8rem">Så långt har du kommit.</h1>' +
+      '<p class="lead" style="max-width:640px">Ett moment räknas som klart efter ' + KLAR + ' rätt. Framstegen sparas bara i den här webbläsaren.</p></div>';
+    if (!started.length) {
+      html += '<div class="card" style="max-width:560px"><b>Du har inte börjat ännu.</b><span class="muted">Gör nivåtestet för att se var du ska börja, eller välj en kurs direkt.</span>' +
+        '<div class="pl-actions" style="margin-top:8px"><a class="btn btn-p btn-sm" href="#plugga/nivatest">Gör nivåtestet</a><a class="btn btn-g btn-sm" href="#plugga">Välj kurs</a></div></div>';
+    }
+    started.forEach(function (k) {
+      var s = courseStats(k);
+      html += '<div class="card pl-prog"><div class="pl-prog-head"><span class="display" style="font-size:26px">' + esc(k.namn) + '</span><span class="pl-tag' + (s.done === s.total ? ' done' : '') + '">' + s.done + ' av ' + s.total + ' klara</span></div>' + bar(s) + '<ul class="pl-prog-list">';
+      k.omraden.forEach(function (o) {
+        o.moment.forEach(function (m) {
+          var n = rightCount(k, o, m); if (!n) return;
+          html += '<li><a href="#plugga/' + k.id + '/' + o.id + '/' + m.id + '"><span>' + esc(m.namn) + '</span><span class="pl-tag' + (n >= KLAR ? ' done' : '') + '">' + (n >= KLAR ? 'Klar · ' : '') + n + ' rätt</span></a></li>';
+        });
+      });
+      html += '</ul></div>';
+    });
+    root.innerHTML = html + '</div></section>';
+  }
+
   /* ---------- routing ---------- */
   function o_title(o, k) { return 'Teori: ' + o.namn + ' – ' + k.namn; }
   Plugga.render = function (parts) {
@@ -650,6 +846,13 @@
       document.title = title + ' | Studycoach';
       return;
     }
+    if (parts[0] === 'nivatest') {
+      var dk = findCourse(parts[1]);
+      if (dk) { viewDiag(dk); title = 'Nivåtest – ' + dk.namn; } else { viewDiagStart(); title = 'Gratis nivåtest'; }
+      document.title = title + ' | Studycoach';
+      return;
+    }
+    if (parts[0] === 'framsteg') { viewProgress(); document.title = 'Mina framsteg | Studycoach'; return; }
     var k = findCourse(parts[0]), o = findArea(k, parts[1]), m = findMoment(o, parts[2]);
     if (m) { viewMoment(k, o, m); title = m.namn + ' – ' + k.namn; }
     else if (o) { viewArea(k, o); title = o.namn + ' – ' + k.namn; }
@@ -657,4 +860,5 @@
     else viewStart();
     document.title = title + ' | Studycoach';
   };
+  syncNav();
 })();
