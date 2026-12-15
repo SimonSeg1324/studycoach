@@ -711,6 +711,14 @@
   var PAKET_MAIL = 'mailto:simon.segerstedt2@gmail.com?subject=' + encodeURIComponent('Intresse för pluggpaketet (149 kr)') +
     '&body=' + encodeURIComponent('Hej Simon! Jag vill gärna veta mer om pluggpaketet.');
 
+  // text enligt Simon (15 dec 2026)
+  var PAKET = [
+    'Obegränsat med dynamiska matteuppgifter i alla kurser (Åk 7–9 och Matte 1–5)',
+    'Uppgifter anpassade efter E-, C- och A-nivå med stegvisa tips och fullständiga lösningar',
+    'Diagnostiska nivåtester som visar vad du behöver träna mest på inför prov',
+    '149 kr för 3 månaders full tillgång (engångsbetalning – ingen prenumeration)'
+  ];
+
   function diagItems(k) {
     var all = [];
     k.omraden.forEach(function (o, oi) { o.moment.forEach(function (m, mi) { all.push({ o: o, m: m, oi: oi, mi: mi, ord: all.length }); }); });
@@ -789,7 +797,7 @@
       (good.length ? '<div class="card pl-res-col"><h2 class="display" style="font-size:26px">Det här klarade du</h2><ul class="pl-res-list">' + good.map(function (x) { return row(x, false); }).join('') + '</ul></div>' : '') +
       '</div>' +
       '<div class="pl-paket"><div class="pl-paket-main"><span class="display" style="font-size:34px;line-height:1.05">Lås upp hela pluggpaketet</span>' +
-      '<p><b>149 kr</b> som engångsbetalning för 3 månader.</p>' +
+      '<ul class="pl-paket-list">' + PAKET.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' +
       '<p class="muted" style="font-size:14px">Köp är inte öppet ännu. Anmäl intresse så hör Simon av sig. Tills vidare går allt i pluggverktyget att använda gratis.</p></div>' +
       '<div class="pl-paket-btns"><a class="btn btn-p" href="' + PAKET_MAIL + '">Anmäl intresse</a><a class="btn btn-g" href="#intro">Boka gratis introlektion</a></div></div>' +
       '<div class="pl-actions"><button type="button" class="btn btn-g btn-sm" id="pl-diag-again">Gör om testet med nya uppgifter</button><a class="btn btn-g btn-sm" href="#plugga/nivatest">Välj annan kurs</a></div>' +

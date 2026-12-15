@@ -94,6 +94,7 @@ befintliga moment.
   gratis genomgång.
 - **Nivåtest:** `diagItems()` väljer ett moment per område i omgångar (högst 10), en slumpad uppgift ur E- och C-poolen
   från varje. Rättningen sker först på slutet, och resultatsidan sorterar momenten i "klarade" och "öva mer på".
+- **Pluggpaketet:** resultatsidan visar paketets innehåll och pris (149 kr, 3 månader) och en mailto-intresseanmälan. Inget innehåll är låst.
 - **Mina framsteg:** läser samma `localStorage`-data som momentlistorna; menyknappen visas när det finns data.
 
 ## Flöde: en uppgift

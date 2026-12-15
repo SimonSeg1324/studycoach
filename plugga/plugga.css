@@ -210,6 +210,8 @@ a.card:hover{color:var(--ink)}
 .pl-paket .display{color:#F4F3EF}
 .pl-paket-main{display:flex;flex-direction:column;gap:8px;flex:1 1 320px}
 .pl-paket .muted{color:var(--dark-muted)}
+.pl-paket-list{margin:4px 0 8px;padding-left:20px;display:flex;flex-direction:column;gap:8px;color:var(--dark-ink)}
+.pl-paket-list li::marker{color:#9DB4F2}
 .pl-paket-btns{display:flex;flex-wrap:wrap;gap:12px}
 .pl-paket .btn-g{color:var(--dark-ink);border-color:#6B6A62}
 .pl-paket .btn-g:hover{color:#fff;border-color:#fff;background:rgba(255,255,255,.08)}

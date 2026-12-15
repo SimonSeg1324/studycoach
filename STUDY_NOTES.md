@@ -247,12 +247,12 @@ publiceras med GitHub Pages, och nu bygger jag vidare mot en version med konton.
   Vid tre eller fler visas rutan med länken `#boka`. Ett rätt svar nollställer räknaren.
 - **Nivåtestet:** funktionen `diagItems(kurs)` tar ett moment från varje område i omgångar (högst 10 uppgifter) och en
   slumpad uppgift ur E- och C-poolen. Svaren rättas först på slutet. Resultatsidan delar upp momenten i "klarade" och "öva mer på",
-  med länk till varje moment. Knappen för pluggpaketet (149 kr) är en intresseanmälan via mejl, eftersom det
-  ännu inte finns konton eller betalning.
+  med länk till varje moment. Rutan för pluggpaketet (149 kr för 3 månader, engångsbetalning) listar fyra punkter, som ligger i listan `PAKET`
+  i plugga.js, och har en knapp som är en intresseanmälan via mejl, eftersom det ännu inte finns konton eller betalning.
 - **Testerna** kräver nu minst fyra olika uppgiftstyper per nivå, att varje facit godkänns, att fel svar underkänns,
   att varje tips går att rendera och att nivåtestet ger rätt antal uppgifter spridda över områdena.
 - **Ärlig begränsning:** testerna visar att facit stämmer med sig självt, inte att uppgiften är matematiskt rätt ställd.
-  Därför granskades ett exempel från varje mall för hand. Nivåerna finns än så länge bara för Åk 9. Övriga kurser använder sina gamla uppgifter.
+  Därför granskades ett exempel från varje mall för hand. Nivåerna finns än så länge bara för Åk 9. Övriga kurser (88 moment) använder sina gamla uppgifter tills en senare PR bygger ut dem, och paketets löfte om E-, C- och A-nivå i alla kurser måste vara uppfyllt innan köp öppnas.
 
 ### 10.4 Två frågor en intervjuare kan ställa
 

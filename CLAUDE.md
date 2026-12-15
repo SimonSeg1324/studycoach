@@ -22,9 +22,9 @@ blir live: jobba på egen gren + PR, aldrig direkt på main, slå aldrig ihop ut
 
 ## Uppgiftslogiken
 - Kurs → områden → moment med `teori` och `uppg`. Uppgift = objekt eller generatorfunktion: `q`, `svar:[{etikett,v,tol,efter}]` eller `val`+`ratt` (+`ordnad`), `tips` (sträng eller lista, stegvisa ledtrådar), `losning`.
-- Moment med `m.niva` har E/C/A (minst 4 mallar per nivå; testet kräver det). Gamla `m.uppg` räknas som C. Moment utan `niva` har ingen väljare.
+- Moment med `m.niva` har E/C/A (minst 4 mallar per nivå; testet kräver det). Gamla `m.uppg` räknas som C. Moment utan `niva` har ingen väljare. Än så länge bara Åk 9; övriga 88 moment tas i en senare PR.
 - Övningskortet visar en uppgift i taget (`makeTask`/`newTask`), knappar: Kontrollera svar, Visa tips, Visa fullständig lösning, Ny uppgift. 3 lösningar i rad (`current.stuck`) ger Fastnat-rutan med länk till `#boka`.
-- Nivåtestet (`diagItems`, `viewDiag`, `diagResult`) tar en uppgift från upp till 10 moment (E+C-poolen). 149 kr-knappen är bara en mailto-intresseanmälan, inget är låst.
+- Nivåtestet (`diagItems`, `viewDiag`, `diagResult`) tar en uppgift från upp till 10 moment (E+C-poolen). Pluggpaketet (149 kr, 3 månader, texten i `PAKET` i plugga.js, bestämd av Simon) är bara en mailto-intresseanmälan, inget är låst.
 - Ny innehållsfil ska in som `<script defer>` i index.html efter kursfilerna.
 
 ## Starta och testa
