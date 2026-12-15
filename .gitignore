@@ -1,0 +1,6 @@
+node_modules/
+.env
+.env.local
+.vercel/
+# byggs från lib/innehall av scripts/bygg-katalog.js
+public/plugga/katalog.js

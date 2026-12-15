@@ -1,0 +1,18 @@
+{
+  "name": "studycoach",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Studycoach: mattehandledning och pluggverktyget Plugga",
+  "license": "UNLICENSED",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "node scripts/bygg-katalog.js",
+    "dev": "node scripts/dev.js",
+    "test": "node tests/plugga.test.js && node tests/teori.test.js && node tests/api.test.js && node tests/db.test.js"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.120.0"
+  }
+}
