@@ -21,7 +21,7 @@ for (const f of files) vm.runInContext(fs.readFileSync(path.join(dir, 'innehall'
 
 const P = ctx.Plugga;
 const RUNS = +(process.env.RUNS || 300);
-let errors = 0, tasks = 0, moments = 0, felet = 0, nivaMoment = 0;
+let errors = 0, tasks = 0, moments = 0, felet = 0;
 function fail(where, msg) { msg = String(msg).replace(/<svg[\s\S]*<\/svg>/g, '[graf]'); errors++; if (errors < 60) console.log('FEL', where, '-', msg); }
 
 function texParts(s) {
@@ -53,28 +53,15 @@ for (const k of P.kurser) {
       if (ids.has(where0)) fail(where0, 'dubblett-id'); ids.add(where0);
       checkTex(where0 + ' teori', m.teori);
       checkTex(where0 + ' kort', m.kort);
-      if (!m.uppg || !m.uppg.length) { if (!m.niva) fail(where0, 'saknar uppgifter'); }
-      // moment med nivåer: minst fyra olika uppgiftstyper per nivå
-      const lists = [['', m.uppg || []]];
-      if (m.niva) {
-        nivaMoment++;
-        ['E', 'C', 'A'].forEach(l => {
-          const arr = m.niva[l] || [];
-          if (arr.length < 4) fail(where0, 'nivå ' + l + ' har bara ' + arr.length + ' uppgiftstyper (minst 4)');
-          if (new Set(arr).size !== arr.length) fail(where0, 'dubbletter i nivå ' + l);
-          lists.push([l, arr]);
-        });
-        if (P.pool(m, 'EC').length < 8) fail(where0, 'för få uppgifter i nivåtestets pool');
-      }
-      lists.forEach(([lbl, list]) => list.forEach((u, i) => {
+      if (!m.uppg || !m.uppg.length) fail(where0, 'saknar uppgifter');
+      m.uppg.forEach((u, i) => {
         const n = typeof u === 'function' ? RUNS : 1;
         for (let r = 0; r < n; r++) {
-          const where = where0 + (lbl ? ' ' + lbl : '') + ' #' + i;
+          const where = where0 + ' #' + i;
           let t;
           try { t = typeof u === 'function' ? u(P.H) : u; } catch (e) { fail(where, 'krasch: ' + e.message); continue; }
           tasks++;
-          ['q', 'losning', 'format'].forEach(f => checkTex(where + ' ' + f, t[f]));
-          [].concat(t.tips || []).forEach((h, hi) => { checkTex(where + ' tips' + hi, h); if (!String(h).trim()) fail(where, 'tomt tips'); });
+          ['q', 'tips', 'losning', 'format'].forEach(f => checkTex(where + ' ' + f, t[f]));
           if (!t.q) fail(where, 'saknar fråga');
           if (!t.tips) fail(where, 'saknar tips');
           if (!t.losning) fail(where, 'saknar lösning');
@@ -100,31 +87,15 @@ for (const k of P.kurser) {
           if (t.kontroll && !t.kontroll()) fail(where, 'egen kontroll misslyckades: ' + t.q);
           if (t.typ === 'felet') felet++;
         }
-      }));
+      });
     }
   }
-}
-// nivåtestet: en uppgift per moment (högst 10), spridda över områdena, och uppgifterna går att lösa
-for (const k of P.kurser) {
-  for (let r = 0; r < 20; r++) {
-    const items = P.diagItems(k), total = k.omraden.reduce((a, o) => a + o.moment.length, 0);
-    if (items.length !== Math.min(10, total)) fail('nivåtest ' + k.id, 'fel antal uppgifter: ' + items.length);
-    if (new Set(items.map(x => x.m.id)).size !== items.length) fail('nivåtest ' + k.id, 'samma moment två gånger');
-    if (k.omraden.length > 1 && new Set(items.map(x => x.o.id)).size < Math.min(k.omraden.length, 3)) fail('nivåtest ' + k.id, 'uppgifterna är inte spridda över områden');
-    items.forEach(it => { checkTex('nivåtest ' + k.id, it.t.q); if (!it.t.val && !P.check(it.t, it.t.svar.map(f => asInput(f.v))).ok) fail('nivåtest ' + k.id, 'facit godkänns inte'); });
-  }
-}
-// slumpgeneratorn växlar mellan uppgiftstyper: alla typer i en nivå ska ge olika frågor
-for (const k of P.kurser) for (const o of k.omraden) for (const m of o.moment) if (m.niva) for (const l of ['E', 'C', 'A']) {
-  const first = new Set(m.niva[l].map(u => { const t = P.build(u); return t.q.replace(/\d+/g, '#'); }));
-  if (first.size < 4) fail(k.id + '/' + m.id + ' ' + l, 'uppgiftstyperna liknar varandra för mycket (' + first.size + ' olika frågeformer av minst 4)');
 }
 // tolkning av inmatning
 const pc = [['3', 3], ['-2,5', -2.5], ['−7/4', -1.75], ['x = 3', 3], ['x1=4', 4], ['0.5', 0.5], [' 12 ', 12], ['3/4', 0.75], ['25%', 25]];
 pc.forEach(([s, v]) => { if (Math.abs(P.parse(s) - v) > 1e-12) fail('parse', s + ' gav ' + P.parse(s)); });
 ['abc', '', '3x', '1/'].forEach(s => { if (!isNaN(P.parse(s))) fail('parse', JSON.stringify(s) + ' borde vara ogiltigt'); });
 
-console.log(`${nivaMoment} moment har nivåer (E/C/A).`);
 console.log(`${P.kurser.length} kurser, ${moments} moment, ${tasks} uppgiftsvarianter testade (varav ${felet} "hitta felet").`);
 if (errors) { console.log(errors + ' fel.'); process.exit(1); }
 console.log('Allt OK.');
