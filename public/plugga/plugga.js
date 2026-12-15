@@ -941,7 +941,7 @@
   }
 
   // mode: 'in' (logga in) eller 'ny' (skapa konto)
-  function kontoLogin(mode) {
+  function kontoLogin(mode, forifylld) {
     var ny = mode === 'ny', kod = Konto.vantandeKod();
     kontoShell('<div class="card pl-auth">' +
       (kod ? '<p class="pl-note-s">Logga in eller skapa ett konto, så löses elevkoden <b>' + esc(kod) + '</b> in direkt.</p>' : '') +
@@ -952,15 +952,29 @@
       '<label class="pl-lbl" for="pl-pw">Lösenord' + (ny ? ' <small class="muted">(minst 8 tecken)</small>' : '') + '</label>' +
       '<input class="pl-inp" id="pl-pw" type="password" autocomplete="' + (ny ? 'new-password' : 'current-password') + '" required minlength="' + (ny ? 8 : 1) + '">' +
       '<p class="pl-auth-msg" role="status" aria-live="polite"></p>' +
+      '<div class="pl-auth-hint" id="pl-auth-hint" hidden></div>' +
       '<button type="submit" class="btn btn-p" id="pl-auth-go">' + (ny ? 'Skapa konto' : 'Logga in') + '</button></form>' +
       '<div class="pl-auth-alt">' + (ny ? '<span>Har du redan ett konto?</span> <button type="button" class="pl-linkbtn" id="pl-switch">Logga in</button>'
         : '<span>Inget konto än?</span> <button type="button" class="pl-linkbtn" id="pl-switch">Skapa konto</button><button type="button" class="pl-linkbtn" id="pl-forgot">Glömt lösenordet?</button>') + '</div>' +
       '</div>', ny ? 'Skapa konto' : 'Logga in',
       'Med ett konto sparas din streak och dina framsteg per nivå, och du kan lösa in en elevkod från Simon.');
     var f = document.getElementById('pl-auth-form'), msg = f.querySelector('.pl-auth-msg'), go = document.getElementById('pl-auth-go');
-    var email = document.getElementById('pl-email'), pw = document.getElementById('pl-pw');
-    function say(t, cls) { msg.className = 'pl-auth-msg' + (cls ? ' ' + cls : ''); msg.textContent = t; }
-    document.getElementById('pl-switch').onclick = function () { kontoLogin(ny ? 'in' : 'ny'); };
+    var email = document.getElementById('pl-email'), pw = document.getElementById('pl-pw'), hint = document.getElementById('pl-auth-hint');
+    if (forifylld) email.value = forifylld;
+    function say(t, cls) { msg.className = 'pl-auth-msg' + (cls ? ' ' + cls : ''); msg.textContent = t; hint.hidden = true; }
+    // efter registrering: väg vidare om mejlet aldrig kommer eller adressen redan har ett konto
+    function visaHint(text) {
+      hint.innerHTML = '<p>' + esc(text) + '</p><div class="pl-auth-hint-v"><button type="button" class="pl-linkbtn" id="pl-hint-in">Logga in</button>' +
+        '<button type="button" class="pl-linkbtn" id="pl-hint-reset">Återställ lösenordet</button></div>';
+      hint.hidden = false;
+      var adr = email.value.trim();
+      document.getElementById('pl-hint-in').onclick = function () { kontoLogin('in', adr); };
+      document.getElementById('pl-hint-reset').onclick = function () {
+        this.disabled = true;
+        Konto.glomtLosen(adr).then(function () { msg.className = 'pl-auth-msg ok'; msg.textContent = 'Om det finns ett konto med ' + adr + ' har vi skickat en länk för att välja nytt lösenord.'; });
+      };
+    }
+    document.getElementById('pl-switch').onclick = function () { kontoLogin(ny ? 'in' : 'ny', email.value.trim()); };
     var forgot = document.getElementById('pl-forgot');
     if (forgot) forgot.onclick = function () {
       if (!/.+@.+\..+/.test(email.value)) { say('Skriv din e-post ovanför först.', 'bad'); email.focus(); return; }
@@ -979,7 +993,8 @@
       (ny ? Konto.registrera(email.value.trim(), pw.value) : Konto.loggaIn(email.value.trim(), pw.value)).then(function (r) {
         go.disabled = false;
         if (r.error) return say(authFel(r.error), 'bad');
-        if (ny && !r.data.session) return say('Kontot är skapat. Vi har skickat ett mejl till ' + email.value.trim() + '. Klicka på länken i det för att logga in.', 'ok');
+        if (ny && Konto.finnsRedan(r)) { say('Det finns redan ett konto med ' + email.value.trim() + '.', 'bad'); return visaHint('Logga in med ditt lösenord eller med Google, eller välj ett nytt lösenord.'); }
+        if (ny && !r.data.session) { say('Kontot är skapat. Vi har skickat ett mejl till ' + email.value.trim() + '. Klicka på länken i det för att logga in.', 'ok'); return visaHint('Får du inget mejl inom några minuter? Titta i skräpposten. Du kanske redan har ett konto med den här adressen.'); }
         // inloggad: Konto.pa() ritar om sidan
       }, function () { go.disabled = false; say('Kunde inte nå inloggningen. Kolla internetanslutningen.', 'bad'); });
     };

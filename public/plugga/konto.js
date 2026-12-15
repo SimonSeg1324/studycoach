@@ -146,6 +146,12 @@
   Konto.registrera = function (epost, losen) {
     return Konto.klient().then(function (c) { return c.auth.signUp({ email: epost, password: losen, options: { emailRedirectTo: tillbaka() } }); });
   };
+  // Supabase avslöjar inte om en adress redan är registrerad (skydd mot att gissa konton). Med
+  // e-postbekräftelse påslagen svarar signUp då med en användare utan identiteter och skickar inget mejl.
+  Konto.finnsRedan = function (r) {
+    var u = r && r.data && r.data.user;
+    return !!(u && !r.data.session && Array.isArray(u.identities) && u.identities.length === 0);
+  };
   Konto.google = function () {
     return Konto.klient().then(function (c) { return c.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: tillbaka() } }); });
   };
