@@ -22,6 +22,8 @@ plugga/plugga.js   vyer, rättning          POST /api/record-progress ───�
                                            POST /api/create-checkout ──► Stripe Checkout (149 kr)
                                            POST /api/stripe-webhook ◄── Stripe (signerad) ──► grant_premium
                                            GET  /api/cron/check-renewals ◄── Vercel Cron ──► Resend (mejl)
+lektion.js   paket, bokningsformulär ────► POST /api/create-lesson-checkout ──► lesson_bookings + Stripe
+                                           GET  /api/lesson-status (tack-sidan)
          ▲  läser egna rader direkt (RLS)  lib/innehall/  generatorer (bara här)   SQL-funktioner:
          └───────────────────────────────────────────────────────────────────────  record_progress,
                                                                                   redeem_student_code
@@ -89,6 +91,14 @@ moment kräver ett aktivt pass: `has_premium = true` och `premium_expires_at > n
 3. Dagligen 07:00 UTC: `GET /api/cron/check-renewals` (Bearer `CRON_SECRET`) → mejl via Resend till pass som går ut inom
    7 dagar → `renewal_reminder_sent = true`. Banderollen i Plugga och Mina framsteg visas vid högst 14 dagar kvar.
 
+## Flöde: betald privatlektion
+
+1. Priser → `#lektion/<paket>` (formulär, ingen inloggning krävs) → `POST /api/create-lesson-checkout`: servern kontrollerar fälten,
+   tar priset från `lib/lektionspaket.json`, sparar `lesson_bookings` (pending, user_id om inloggad) och skapar Checkout
+   (`metadata {type:'lesson', booking_id}`).
+2. Webhooken väljer på `metadata.type`: `lesson` → `paid` (villkorad uppdatering pending→paid) → notis till Simon + bekräftelse
+   till kunden via Resend, en flagga per mejl. Tack-sidan `#lektion/tack` frågar `/api/lesson-status` tills bokningen är betald.
+
 ## Kvalitet och test (`npm test`)
 
 - `tests/plugga.test.js` – kör varje generator 300 gånger (cirka 79 000 varianter): facit godkänns av `check()`, fel svar
@@ -98,6 +108,8 @@ moment kräver ett aktivt pass: `has_premium = true` och `premium_expires_at > n
   den riktiga Supabase-kopplingen gör rätt anrop mot Auth och PostgREST.
 - `tests/betalning.test.js` – checkout-parametrar, webhook med riktig Stripe-signatur (fel signatur, dubbletter, unpaid,
   annan produkt, databasfel → 500), förhandsvisning utan facit, cron (hemlighet, 7-dagarsfönster, flaggor, Resend-fel).
+- `tests/lektioner.test.js` – formulärregler, priser (inkl. `LEKTION_PRISER`), checkout som gäst/inloggad, webhook för lektioner
+  (mejl, dubbletter, 403/500 från Resend), lesson-status utan persondata och att passet fortfarande fungerar.
 - `tests/db.test.js` – migrationen mot en riktig Postgres 16: RLS (elev ser bara sig själv, kan inte ge sig premium),
   streak över dagar, kodinlösning (förbrukad, inaktiv, samma kod två gånger, längre pass behålls), `grant_premium` och kaskadradering.
 - Webbläsartest med Playwright i 375/768/1280 px och Lighthouse (mobil) före varje release.

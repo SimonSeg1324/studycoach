@@ -124,6 +124,33 @@ try {
   psql(`delete from auth.users where id = '${C}'`);
   ok('kvitto finns kvar när kontot raderas', psql(`select count(*) from public.payments where stripe_session_id = 'cs_1' and user_id is null`) === '1');
 
+  // ---- lektionsbokningar ----
+  psql(null, DB, path.join(__dirname, '..', 'supabase', 'migrations', '20261215150000_lektioner.sql'));
+  const E = '55555555-5555-5555-5555-555555555555';
+  psql(`insert into auth.users (id, email) values ('${E}', 'e@exempel.se')`);
+  const ny = (uid, extra) => asServer(`insert into public.lesson_bookings (user_id, customer_name, customer_email, customer_phone, course_level, package_type, lessons_total, preferred_time, amount_sek${extra ? ', ' + extra[0] : ''})
+    values (${uid ? "'" + uid + "'" : 'null'}, 'Elev E', 'e@exempel.se', '0701234567', 'Matte 2c', 'pack_6', 6, 'Tisdagar', 2040${extra ? ', ' + extra[1] : ''}) returning id`);
+  const bE = ny(E), bGast = ny(null);
+  ok('bokning: standardvärden', psql(`select payment_status || meeting_place || customer_email_sent::text from public.lesson_bookings where id = '${bE}'`) === 'pendingdigitaltfalse');
+  ok('elev ser sin egen bokning', asUser(E, 'select count(*) from public.lesson_bookings') === '1');
+  ok('elev ser inte gästens bokning', asUser(E, `select count(*) from public.lesson_bookings where id = '${bGast}'`) === '0');
+  ok('annan elev ser inget', asUser(B, 'select count(*) from public.lesson_bookings') === '0');
+  ok('anon ser inget', asAnon('select count(*) from public.lesson_bookings') === '0');
+  fails('anon skapar bokning', `begin; set local role anon; insert into public.lesson_bookings (customer_name, customer_email, customer_phone, course_level, package_type, lessons_total, preferred_time, amount_sek) values ('X Y', 'x@y.se', '0701234567', 'Ak 9', 'single', 1, 'snart', 1); commit;`);
+  fails('elev markerar sin bokning betald', `begin; set local role authenticated; set local request.jwt.claim.sub = '${E}'; update public.lesson_bookings set payment_status = 'paid'; commit;`);
+  ok('fortfarande pending', psql(`select payment_status from public.lesson_bookings where id = '${bE}'`) === 'pending');
+  fails('ogiltig status', `update public.lesson_bookings set payment_status = 'gratis' where id = '${bE}'`);
+  fails('ogiltigt paket-id', `update public.lesson_bookings set package_type = 'DROP TABLE' where id = '${bE}'`);
+  fails('pris 0', `update public.lesson_bookings set amount_sek = 0 where id = '${bE}'`);
+  fails('ogiltig plats', `update public.lesson_bookings set meeting_place = 'manen' where id = '${bE}'`);
+  asServer(`update public.lesson_bookings set stripe_session_id = 'cs_1x' where id = '${bE}'`);
+  fails('samma Stripe-session på två bokningar', `update public.lesson_bookings set stripe_session_id = 'cs_1x' where id = '${bGast}'`);
+  // villkorad uppdatering pending -> paid (som servern gör): andra gången ändras ingen rad
+  ok('pending -> paid', asServer(`with u as (update public.lesson_bookings set payment_status = 'paid', paid_at = now() where id = '${bE}' and payment_status = 'pending' returning 1) select count(*) from u`) === '1');
+  ok('andra gången: ingen ändring', asServer(`with u as (update public.lesson_bookings set payment_status = 'paid' where id = '${bE}' and payment_status = 'pending' returning 1) select count(*) from u`) === '0');
+  psql(`delete from auth.users where id = '${E}'`);
+  ok('konto raderat: bokningen finns kvar utan user_id', psql(`select count(*) from public.lesson_bookings where id = '${bE}' and user_id is null`) === '1');
+
   // kontot raderas -> allt försvinner
   psql(`delete from auth.users where id = '${A}'`);
   ok('kaskad', psql(`select count(*) from public.user_progress where user_id = '${A}'`) === '0');
@@ -131,4 +158,4 @@ try {
   psql(`drop database ${DB}`, 'postgres');
 }
 if (errors) { console.log(errors + ' fel.'); process.exit(1); }
-console.log('Databastestet: allt OK (schema, RLS, record_progress, redeem_student_code, grant_premium).');
+console.log('Databastestet: allt OK (schema, RLS, record_progress, redeem_student_code, grant_premium, lesson_bookings).');

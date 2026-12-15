@@ -113,6 +113,16 @@
     });
   };
 
+  // Elevens betalda lektionsbokningar (RLS: bara egna rader).
+  Konto.lektioner = function () {
+    return Konto.session().then(function (s) {
+      if (!s) return [];
+      return sb.from('lesson_bookings').select('id,package_type,lessons_total,amount_sek,preferred_time,meeting_place,paid_at,created_at')
+        .eq('user_id', s.user.id).eq('payment_status', 'paid').order('created_at', { ascending: false })
+        .then(function (r) { if (r.error) throw r.error; return r.data || []; });
+    });
+  };
+
   // Samma regel som servern: has_premium och ett slutdatum i framtiden.
   Konto.harPass = function (p) { return !!(p && p.has_premium && p.premium_expires_at && new Date(p.premium_expires_at).getTime() > Date.now()); };
   // Hela dagar kvar av passet (0 om det saknas eller gått ut). Rundas uppåt: 0,2 dygn kvar = 1 dag.

@@ -198,6 +198,8 @@ Steg för steg:
 **HMAC / signatur** – ett fingeravtryck av ett meddelande som bara den som kan hemligheten kan räkna ut.
 **Stripe Checkout** – Stripes färdiga betalsida; vi hanterar aldrig kortnummer.
 **Resend** – tjänst för att skicka mejl via ett enkelt API-anrop.
+**Metadata (Stripe)** – egna nyckel/värde-lappar på en betalning som Stripe skickar tillbaka i webhooken.
+**Gäst-checkout** – att kunna betala utan att skapa konto.
 
 ## 8. Hur man startar projektet
 
@@ -535,6 +537,44 @@ som en gång. Jag har ett test mot en riktig Postgres som kör just det."
 *Svar:* "Webhooken kräver en giltig Stripe-signatur, annars 400. Cron-routen kräver `Authorization: Bearer CRON_SECRET`, som Vercel
 skickar själv, och jag jämför med `timingSafeEqual`. Saknas hemligheten svarar routen 503 i stället för att vara öppen."
 
+### 12.9 Två produkter, en webhook: Stripe-metadata
+Nu säljer sidan två saker: 3-månaderspasset och privatlektioner. Stripe har bara **en** webhook-adress
+(`/api/stripe-webhook`), och alla betalningar kommer dit med samma händelse, `checkout.session.completed`. Hur vet servern
+vad som köptes?
+
+Svaret är **metadata**: små lappar (nyckel = värde, bara text) som vi själva klistrar på sessionen när vi skapar den, och som
+Stripe skickar tillbaka oförändrade i webhooken.
+
+| Produkt | Metadata vi sätter i `create-checkout` / `create-lesson-checkout` | Vad webhooken gör |
+|---|---|---|
+| Pass | `{ type: 'study_pass', user_id: '…' }` | `grant_premium` på elevens profil |
+| Lektion | `{ type: 'lesson', booking_id: '…' }` | bokningen blir `paid`, två mejl skickas |
+
+Liknelse: du skickar paket med samma bud men skriver **avdelning** på lappen. Budet (Stripe) bryr sig inte om lappen, men
+postrummet (webhooken) sorterar efter den.
+
+I koden är det en vanlig "switch", precis som `if/elif` i Python:
+```python
+typ = meta.get("type")
+if typ == "study_pass":  ge_pass(session)
+elif typ == "lesson":   markera_lektion_betald(session)
+else:                   ignorera()          # okänd typ: svara 200 så att Stripe inte försöker igen
+```
+Tre saker att komma ihåg:
+- **Metadata kan bara vi skriva**, eftersom sessionen skapas av servern med den hemliga nyckeln, och webhooken är signerad. En elev
+  kan inte byta `type` eller `booking_id`. Priset räknas också fram på servern (från `lib/lektionspaket.json`), aldrig från formuläret.
+- **Vi sparar bara id:n i metadata**, inte namn eller telefonnummer. Uppgifterna ligger i vår egen tabell `lesson_bookings`, och
+  `booking_id` pekar dit. (Stripe-metadata är begränsad till 50 nycklar à 500 tecken, och det ska inte ligga persondata där i onödan.)
+- **Bakåtkompatibelt:** pass-sessioner som skapades innan `type` fanns har bara `produkt: 'pass-3-manader'`. Webhooken känner igen båda.
+
+Mejlen efter en lektionsbetalning har **en flagga var** (`owner_email_sent`, `customer_email_sent`). Kommer samma webhook två gånger
+skickas bara det som saknas, och misslyckas ett mejl av tillfälliga skäl svarar vi 500 så att Stripe försöker igen.
+
+**Intervjufråga: "Hur hanterar ni flera produkter i samma Stripe-webhook?"**
+*Svar:* "Varje Checkout-session får `metadata.type` när servern skapar den, plus ett id till vår egen rad (elev eller bokning).
+Webhooken verifierar signaturen och väljer hanterare utifrån typen. Okända typer ignoreras med 200. Persondata ligger i vår databas,
+inte i Stripe-metadata, och varje hanterare är idempotent."
+
 ---
 
 ## 13. Logg
@@ -547,3 +587,4 @@ skickar själv, och jag jämför med `timingSafeEqual`. Saknas hemligheten svara
 | 2026-12-15 | Backend-grunden: Vercel-struktur (`public/`, `api/`, `lib/`), Supabase-schema med RLS, inloggning (e-post + Google), betalvägg, uppgifter från servern, framsteg och streak på servern, elevkoder och Mina framsteg för inloggade. | Freemium: gratis nivåtest och ett moment per kurs, resten kräver pass. Generatorerna får inte ligga i webbläsaren. |
 | 2026-12-15 | Vercel-projektet skapat och kopplat till GitHub, Supabase-nycklar inlagda som miljövariabler. Grenen feat/saas-upgrade är Production Branch, main deployas inte. | Testa hela kedjan (inloggning, elevkod, pass) mot riktig databas innan något går live på riktigt. |
 | 2026-12-15 | Del 2: Stripe Checkout (149 kr, engångsköp) och signerad webhook, tack-sida som väntar på passet, betalvägg med förhandsvisning, förnyelsebanderoll vid 14 dagar kvar, dagligt påminnelsemejl via Vercel Cron och Resend. | Elever ska kunna köpa och förnya själva, och få en påminnelse innan passet tar slut. |
+| 2026-12-15 | Del 3: betalda privatlektioner (1 st 370 kr, 6-pack 2 040 kr, 10-pack 3 200 kr) med bokningsformulär utan konto, tabellen lesson_bookings, samma webhook för pass och lektioner (metadata.type), bekräftelsemejl till kund och notis till Simon. | Elever och föräldrar ska kunna boka och betala lektioner direkt på sidan. |

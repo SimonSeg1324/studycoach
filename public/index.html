@@ -339,14 +339,17 @@ footer a{color:var(--muted)}
   <section>
     <div class="wrap" style="display:flex;flex-direction:column;gap:32px">
       <div style="display:flex;flex-direction:column;gap:10px"><span class="eyebrow">Priser</span><h1 style="font-size:2.8rem">Enkelt och utan bindning</h1></div>
-      <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(260px,1fr))">
-        <div class="card" style="padding:28px;gap:10px"><b style="font-size:18px">Introlektion</b><span class="price">Gratis</span><span class="muted" style="font-size:15px">30 minuter – vi lär känna varandra</span><a class="btn btn-g btn-sm" href="#intro" style="align-self:flex-start;margin-top:8px">Läs mer</a></div>
-        <div class="card" style="padding:28px;gap:10px"><b style="font-size:18px">Enstaka lektion</b><span class="price">370 kr</span><span class="muted" style="font-size:15px">60 minuter</span></div>
-        <div class="card hl" style="padding:27px;gap:10px"><b style="font-size:18px">6 timmar eller fler</b><span class="price">340 kr/h</span><span class="muted" style="font-size:15px">När du bokar minst 6 timmar</span></div>
+      <div class="grid lk-prices" id="lektion-paket">
+        <div class="card" style="padding:28px;gap:10px"><b style="font-size:18px">Introlektion</b><span class="price">Gratis</span><span class="muted" style="font-size:15px">30 minuter – vi lär känna varandra</span><a class="btn btn-g btn-sm" href="#intro" style="align-self:flex-start;margin-top:auto">Boka gratis</a></div>
       </div>
-      <p class="muted">Lektioner på plats i centrala Göteborg kostar samma som digitalt. I övriga Storgöteborg tillkommer en reseavgift på 70 kr per lektion, längre bort efter överenskommelse. Betalning sker med Swish efter lektionen. Avbokning senast 24 timmar innan är kostnadsfri – <a href="#boka">se avbokningsregler</a>.</p>
+      <p class="muted">Lektioner på plats i centrala Göteborg kostar samma som digitalt. I övriga Storgöteborg tillkommer en reseavgift på 70 kr per lektion, längre bort efter överenskommelse, som betalas separat. Du betalar direkt här när du bokar, eller med Swish efter lektionen som förut. Avbokning senast 24 timmar innan är kostnadsfri – <a href="#boka">se avbokningsregler</a>.</p>
     </div>
   </section>
+</div>
+
+<!-- BOKA OCH BETALA LEKTION (ritas av lektion.js) -->
+<div class="view" id="v-lektion">
+  <div id="lektion-root"></div>
 </div>
 
 <!-- FRÅGOR -->
@@ -359,7 +362,7 @@ footer a{color:var(--muted)}
         <details><summary>Hur fungerar digitala lektioner?</summary><p>Vi ses via Google Meet – länken kommer automatiskt i bokningsbekräftelsen. Du behöver bara en dator eller surfplatta.</p></details>
         <details><summary>Kan vi ses på plats?</summary><p>Ja, i Göteborg. Sms:a <a href="sms:+46704430686">070-443 06 86</a> eller mejla <a href="mailto:simon.segerstedt2@gmail.com">simon.segerstedt2@gmail.com</a> så bestämmer vi tid och plats.</p></details>
         <details><summary>Kan jag boka bara inför ett prov?</summary><p>Absolut. Vi kan lägga en eller två lektioner veckan innan provet och repetera och gå igenom gamla uppgifter.</p></details>
-        <details><summary>Hur betalar jag?</summary><p>Du betalar enkelt med Swish efter lektionen. Introlektionen är alltid gratis.</p></details>
+        <details><summary>Hur betalar jag?</summary><p>Antingen direkt här på sidan när du bokar en lektion eller ett paket (<a href="#priser">se priser</a>), eller med Swish efter lektionen. Introlektionen är alltid gratis.</p></details>
         <details><summary>Vad gäller om jag behöver avboka?</summary><p>Avbokning senast 24 timmar innan lektionen är kostnadsfri. Vid senare avbokning eller utebliven närvaro tar jag halva priset. Vid sjukdom räcker det att du hör av dig senast kl. 10 samma dag, så kostar det inget. Om jag behöver ställa in hittar vi en ny tid. Alla avbokningar görs via sms till <a href="sms:+46704430686">070-443 06 86</a>.</p></details>
         <details><summary>Kan föräldrar boka åt sitt barn?</summary><p>Ja, skriv elevens namn och årskurs när du bokar.</p></details>
       </div>
@@ -386,8 +389,9 @@ footer a{color:var(--muted)}
         <div class="card" style="padding:30px;gap:12px">
           <span class="pill" style="background:#F0F0EA;color:#3B3F48">Redan elev</span>
           <span class="display" style="font-size:26px">Lektion · 60 min</span>
-          <span class="muted">Via Google Meet. 370 kr per lektion, eller 340 kr/h om du bokar 6 timmar eller fler.</span>
-          <a class="btn btn-g btn-block" style="margin-top:auto" href="https://calendar.app.google/rZuH5xMf2R5YRBeV6" target="_blank" rel="noopener">Välj tid</a>
+          <span class="muted">Köp en lektion eller ett paket och betala direkt, så hör jag av mig inom 24 timmar och vi bestämmer tid. Du kan också välja en tid i kalendern och betala med Swish efteråt.</span>
+          <a class="btn btn-p btn-block" style="margin-top:auto" href="#priser">Se paket och betala</a>
+          <a class="btn btn-g btn-block" href="https://calendar.app.google/rZuH5xMf2R5YRBeV6" target="_blank" rel="noopener">Välj tid i kalendern</a>
         </div>
         <div class="card" style="padding:30px;gap:12px">
           <span class="pill" style="background:#FFF1E6;color:#8A3B00">På plats</span>
@@ -427,9 +431,10 @@ footer a{color:var(--muted)}
 <script defer src="plugga/katalog.js"></script>
 <script defer src="plugga/konto.js"></script>
 <script defer src="plugga/plugga.js"></script>
+<script defer src="lektion.js"></script>
 <script>
 document.addEventListener('DOMContentLoaded', function () {
-  var views = ['hem', 'plugga', 'om', 'intro', 'priser', 'fragor', 'boka'];
+  var views = ['hem', 'plugga', 'om', 'intro', 'priser', 'fragor', 'boka', 'lektion'];
   var baseTitle = document.title;
   var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   var gs = !reduce && window.gsap ? window.gsap : null;
@@ -461,6 +466,7 @@ document.addEventListener('DOMContentLoaded', function () {
     var h = parts[0];
     if (views.indexOf(h) === -1) h = 'hem';
     if (h === 'plugga' && window.Plugga) Plugga.render(parts.slice(1));
+    else if (h === 'lektion' && window.Lektion) Lektion.render(parts.slice(1));
     else document.title = baseTitle;
     views.forEach(function (v) {
       var el = document.getElementById('v-' + v);
@@ -473,7 +479,7 @@ document.addEventListener('DOMContentLoaded', function () {
       }
     });
     // Priser, Frågor, Boka och Introlektion hör ihop under "Priser & boka"; Mina framsteg har egen markering
-    var navKey = h === 'plugga' && (parts[1] === 'framsteg' || parts[1] === 'konto') ? parts[1] : ({ fragor: 'priser', boka: 'priser', intro: 'priser' }[h] || h);
+    var navKey = h === 'plugga' && (parts[1] === 'framsteg' || parts[1] === 'konto') ? parts[1] : ({ fragor: 'priser', boka: 'priser', intro: 'priser', lektion: 'priser' }[h] || h);
     document.querySelectorAll('[data-view]').forEach(function (a) {
       var on = a.getAttribute('data-view') === navKey;
       a.classList.toggle('on', on);

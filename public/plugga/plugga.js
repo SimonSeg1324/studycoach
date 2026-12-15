@@ -1024,6 +1024,19 @@
         (pass || bet ? '' : '<p class="muted" style="font-size:14px">Ingen kod? Köp öppnar snart. <a href="' + PAKET_MAIL + '">Anmäl intresse för pluggpaketet</a>.</p>') + '</div>' +
         '</div>', 'Mitt konto');
       wireCode('pl-acct-code', function () { Konto.profil(true).then(kontoInloggad); });
+      // Mina lektioner: betalda privatlektioner (bokade inloggad)
+      Konto.lektioner().then(function (rows) {
+        var acct = document.querySelector('.pl-acct');
+        if (!acct) return;
+        acct.insertAdjacentHTML('beforeend', '<div class="card pl-auth"><b>Mina lektioner</b>' + (rows.length
+          ? '<ul class="lk-mina">' + rows.map(function (r) {
+            return '<li><b>' + r.lessons_total + (r.lessons_total === 1 ? ' lektion' : ' lektioner') + ' · ' + r.amount_sek + ' kr</b>' +
+              '<small class="muted">Betald ' + esc(datum(r.paid_at || r.created_at)) + ' · ' + (r.meeting_place === 'goteborg' ? 'på plats i Göteborg' : 'digitalt') + '</small>' +
+              '<small class="muted">Önskad tid: ' + esc(r.preferred_time) + '</small></li>';
+          }).join('') + '</ul><small class="muted">Simon hör av sig om exakta tider. Frågor? Svara på bekräftelsemejlet.</small>'
+          : '<span class="muted">Du har inga betalda lektioner än.</span>') +
+          '<a class="btn btn-g btn-sm" href="#priser" style="align-self:flex-start">Boka lektioner</a></div>');
+      }, function () {});
       if (kr) {
         var m = document.querySelector('#pl-acct-code .pl-code-msg');
         document.getElementById('pl-acct-code-in').value = kod;

@@ -1,0 +1,10 @@
+{
+  "_info": "Priser för privatlektioner (kronor, hela paketet). Ändra här, eller sätt miljövariabeln LEKTION_PRISER på Vercel, t.ex. single=370,pack_6=2040,pack_10=3400, och gör en redeploy.",
+  "notisMejl": "simon.segerstedt2@gmail.com",
+  "minuter": 60,
+  "paket": [
+    { "id": "single", "namn": "Enstaka lektion", "antal": 1, "pris": 370 },
+    { "id": "pack_6", "namn": "6 lektioner", "antal": 6, "pris": 2040 },
+    { "id": "pack_10", "namn": "10 lektioner", "antal": 10, "pris": 3200 }
+  ]
+}
