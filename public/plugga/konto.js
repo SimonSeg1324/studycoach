@@ -1,0 +1,178 @@
+/* Konto och server: inloggning med Supabase Auth och anrop till API-routerna (/api/...).
+ *
+ * Supabase-biblioteket (vendor/supabase.min.js, ca 57 KB komprimerat) laddas först när det behövs:
+ * på kontosidan, i ett låst moment eller när det redan finns en sparad inloggning. Gratis besökare
+ * som bara gör nivåtestet laddar det aldrig.
+ *
+ * Säkerhet: allt här är bara för att visa rätt saker. Det är servern som avgör vem som får uppgifter
+ * (has_premium kontrolleras i /api/generate-task) och databasens RLS som avgör vem som får läsa vad. */
+(function () {
+  'use strict';
+
+  var Konto = window.Konto = {};
+  var cfgP = null, klientP = null, sb = null, session = null, profilP = null, lyssnare = [];
+  var VANTANDE_KOD = 'studycoach-elevkod';
+
+  function config() {
+    if (!cfgP) {
+      cfgP = fetch('/api/config').then(function (r) { return r.ok ? r.json() : { konfigurerad: false }; })
+        .catch(function () { return { konfigurerad: false }; });
+    }
+    return cfgP;
+  }
+
+  function laddaSkript(src) {
+    return new Promise(function (ok, fel) {
+      var s = document.createElement('script');
+      s.src = src; s.async = true; s.onload = ok; s.onerror = fel;
+      document.head.appendChild(s);
+    });
+  }
+
+  // Finns det en sparad inloggning i webbläsaren? (Supabase sparar den som sb-<projekt>-auth-token.)
+  function sparadSession() {
+    try {
+      for (var i = 0; i < localStorage.length; i++) { if (/^sb-.+-auth-token$/.test(localStorage.key(i))) return true; }
+    } catch (e) {}
+    return false;
+  }
+  // Tillbaka från Google eller från bekräftelsemejlet: ?code=... i adressen
+  function harKodIUrl() { return /[?&]code=/.test(location.search); }
+
+  // Supabase-klienten, eller null om inloggning inte är konfigurerad på servern.
+  Konto.klient = function () {
+    if (klientP) return klientP;
+    klientP = config().then(function (c) {
+      if (!c.konfigurerad) return null;
+      return laddaSkript('vendor/supabase.min.js').then(function () {
+        sb = window.supabase.createClient(c.supabaseUrl, c.supabaseAnonKey, {
+          auth: { flowType: 'pkce', persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
+        });
+        sb.auth.onAuthStateChange(function (handelse, s) {
+          var bytt = (s && s.user && s.user.id) !== (session && session.user && session.user.id);
+          session = s;
+          if (!bytt && handelse !== 'SIGNED_OUT') return;   // t.ex. förnyad token: inget att rita om
+          profilP = null;
+          lyssnare.forEach(function (fn) { try { fn(s, handelse); } catch (e) {} });
+        });
+        return sb.auth.getSession().then(function (r) {
+          session = r.data.session;
+          if (harKodIUrl()) {
+            // städa adressen efter inloggningen och gå till kontosidan (eller till "välj nytt lösenord")
+            var nytt = /[?&]nytt-losenord=1/.test(location.search);
+            history.replaceState(null, '', location.pathname + (nytt ? '#plugga/konto/nytt-losenord' : '#plugga/konto'));
+            window.dispatchEvent(new HashChangeEvent('hashchange'));
+          }
+          return sb;
+        });
+      });
+    }).catch(function () { return null; });
+    return klientP;
+  };
+
+  Konto.konfigurerad = function () { return config().then(function (c) { return !!c.konfigurerad; }); };
+
+  // Inloggad session eller null. Laddar inte biblioteket i onödan.
+  Konto.session = function () {
+    if (!klientP && !sparadSession() && !harKodIUrl()) return Promise.resolve(null);
+    return Konto.klient().then(function () { return session; });
+  };
+  Konto.arInloggad = function () { return !!session; };
+  Konto.pa = function (fn) { lyssnare.push(fn); };
+
+  // Elevens profil (läses direkt från databasen; RLS gör att man bara ser sin egen rad).
+  Konto.profil = function (tvinga) {
+    if (tvinga) profilP = null;
+    if (profilP) return profilP;
+    profilP = Konto.session().then(function (s) {
+      if (!s) return null;
+      return sb.from('profiles').select('email,has_premium,premium_expires_at,unlocked_via_code,current_streak,last_active_date').eq('id', s.user.id).maybeSingle()
+        .then(function (r) { if (r.error) throw r.error; return r.data; });
+    });
+    profilP.catch(function () { profilP = null; });
+    return profilP;
+  };
+
+  // Framsteg per moment och nivå (bara elevens egna rader, tack vare RLS).
+  Konto.framsteg = function () {
+    return Konto.session().then(function (s) {
+      if (!s) return [];
+      return sb.from('user_progress').select('course_id,topic_id,difficulty,solved_count,updated_at').eq('user_id', s.user.id)
+        .then(function (r) { if (r.error) throw r.error; return r.data || []; });
+    });
+  };
+
+  // Samma regel som servern: has_premium och ett slutdatum i framtiden.
+  Konto.harPass = function (p) { return !!(p && p.has_premium && p.premium_expires_at && new Date(p.premium_expires_at).getTime() > Date.now()); };
+
+  // Streaken som den ser ut idag: har eleven missat en hel dag är den bruten (0).
+  function svDatum(d) { return new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Stockholm', year: 'numeric', month: '2-digit', day: '2-digit' }).format(d); }
+  Konto.streakIdag = function (p) {
+    if (!p || !p.last_active_date || !p.current_streak) return 0;
+    // igår = dagens svenska datum minus en kalenderdag (inte minus 24 timmar, som blir fel vid sommartid)
+    var d = new Date(svDatum(new Date()) + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() - 1);
+    return p.last_active_date >= d.toISOString().slice(0, 10) ? p.current_streak : 0;
+  };
+  Konto.idag = function () { return svDatum(new Date()); };
+
+  /* ---------- inloggning ---------- */
+  function tillbaka() { return location.origin + location.pathname; }
+  Konto.loggaIn = function (epost, losen) {
+    return Konto.klient().then(function (c) { return c.auth.signInWithPassword({ email: epost, password: losen }); });
+  };
+  Konto.registrera = function (epost, losen) {
+    return Konto.klient().then(function (c) { return c.auth.signUp({ email: epost, password: losen, options: { emailRedirectTo: tillbaka() } }); });
+  };
+  Konto.google = function () {
+    return Konto.klient().then(function (c) { return c.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: tillbaka() } }); });
+  };
+  Konto.glomtLosen = function (epost) {
+    return Konto.klient().then(function (c) { return c.auth.resetPasswordForEmail(epost, { redirectTo: tillbaka() + '?nytt-losenord=1' }); });
+  };
+  Konto.nyttLosen = function (losen) {
+    return Konto.klient().then(function (c) { return c.auth.updateUser({ password: losen }); });
+  };
+  Konto.loggaUt = function () {
+    return Konto.klient().then(function (c) { profilP = null; return c && c.auth.signOut(); });
+  };
+
+  /* ---------- API ---------- */
+  // -> {status, data}. Skickar med inloggningens JWT om eleven är inloggad.
+  Konto.api = function (vag, kropp) {
+    return Konto.session().then(function (s) {
+      var h = { 'Content-Type': 'application/json' };
+      if (s) h.Authorization = 'Bearer ' + s.access_token;
+      return fetch('/api/' + vag, kropp === undefined ? { headers: h } : { method: 'POST', headers: h, body: JSON.stringify(kropp) });
+    }).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (d) { return { status: r.status, data: d }; });
+    }, function () { return { status: 0, data: { fel: 'natverk' } }; });
+  };
+
+  // Elevkod som skrevs in innan eleven loggade in löses in direkt efter inloggningen.
+  Konto.sparaKod = function (kod) { try { sessionStorage.setItem(VANTANDE_KOD, kod); } catch (e) {} };
+  Konto.vantandeKod = function () { try { return sessionStorage.getItem(VANTANDE_KOD); } catch (e) { return null; } };
+  Konto.glomKod = function () { try { sessionStorage.removeItem(VANTANDE_KOD); } catch (e) {} };
+  // Samma kod skickas bara en gång åt gången.
+  var losP = {};
+  Konto.losInKod = function (kod) {
+    var k = String(kod).trim().toUpperCase();
+    if (losP[k]) return losP[k];
+    losP[k] = Konto.api('redeem-code', { kod: k }).then(function (r) {
+      delete losP[k];
+      if (r.status === 200 && r.data.ok) profilP = null;
+      return r;
+    });
+    return losP[k];
+  };
+  // Koden som skrevs in före inloggningen löses in EN gång. Ritas kontosidan om strax efter
+  // (t.ex. av inloggningshändelsen) får den samma resultat i stället för att skicka koden igen.
+  var vantande = null;
+  Konto.losInVantande = function () {
+    var kod = Konto.vantandeKod();
+    if (kod) { Konto.glomKod(); vantande = { kod: kod, tid: Date.now(), p: Konto.losInKod(kod) }; }
+    return vantande && Date.now() - vantande.tid < 15000 ? vantande : null;
+  };
+
+  // Starta direkt om det finns en sparad inloggning eller om eleven kommer tillbaka från inloggningen.
+  if (sparadSession() || harKodIUrl()) Konto.klient();
+})();

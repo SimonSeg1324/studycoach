@@ -1,138 +1,33 @@
-/* Pluggverktyget på Studycoach.
- * Innehållet ligger i plugga/innehall/*.js och registreras med Plugga.kurs({...}).
- * Varje moment har teori (HTML med $tex$) och en lista uppgifter. En uppgift är
- * antingen ett objekt eller en funktion som skapar en ny variant varje gång.
+/* Pluggverktyget på Studycoach – det som körs i webbläsaren.
  *
- * Uppgiftsobjekt:
+ * Kurser, områden, moment och teori kommer från katalogen (plugga/katalog.js, byggd från lib/innehall).
+ * Uppgifterna skapas på servern: /api/generate-task (övningskortet) och /api/diagnostic (nivåtestet).
+ * Generatorerna skickas alltså aldrig hit; webbläsaren får färdiga uppgifter som JSON:
  *   q        frågan (HTML med $tex$)
- *   svar     [{etikett, v, tol}]  sifferfält (v = rätt värde, tol = tillåten avvikelse)
+ *   svar     [{etikett, v, tol, efter}]  sifferfält (v = rätt värde, tol = tillåten avvikelse)
  *   oordnad  true om fältens ordning inte spelar roll (t.ex. två rötter)
  *   val      ['alt A', 'alt B', ...] flervalsalternativ, ratt = index för rätt svar
  *   format   kort text om hur man svarar
- *   tips     ledtråd
+ *   tips     ledtråd, eller en lista med stegvisa ledtrådar
  *   losning  fullständig lösning (HTML/tex), gärna som steg i en <ol>
- */
+ *
+ * Gratis utan inloggning: ett introduktionsmoment per kurs (m.gratis) och nivåtestet.
+ * Övriga moment kräver ett aktivt pass; inloggning och pass hanteras i plugga/konto.js. */
 (function () {
   'use strict';
 
-  var Plugga = window.Plugga = { kurser: [], H: {} };
+  var Plugga = window.Plugga = { kurser: (window.PluggaKatalog || {}).kurser || [], H: {} };
 
-  /* ---------- hjälpfunktioner för innehållsfilerna ---------- */
+  /* ---------- små hjälpfunktioner ---------- */
   var H = Plugga.H;
-  H.R = String.raw;
-  H.rnd = function (a, b) { return a + Math.floor(Math.random() * (b - a + 1)); };
-  H.nz = function (a, b) { var x; do { x = H.rnd(a, b); } while (x === 0); return x; };
   H.pick = function (arr) { return arr[Math.floor(Math.random() * arr.length)]; };
   H.shuffle = function (arr) {
     var a = arr.slice();
     for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)); var t = a[i]; a[i] = a[j]; a[j] = t; }
     return a;
   };
-  H.gcd = function (a, b) { a = Math.abs(a); b = Math.abs(b); while (b) { var t = b; b = a % b; a = t; } return a; };
-  H.round = function (x, d) { var p = Math.pow(10, d || 0); return Math.round(x * p) / p; };
-  // tal i tex med decimalkomma
-  H.num = function (x) {
-    var s = String(H.round(x, 6));
-    if (s.indexOf('e') !== -1) s = x.toFixed(6).replace(/0+$/, '');
-    return s.replace('.', '{,}');
-  };
-  // tal i vanlig text med decimalkomma
-  H.sv = function (x) { return String(H.round(x, 6)).replace('.', ',').replace('-', '−'); };
-  // tal med parentes om det är negativt
-  H.par = function (x) { return x < 0 ? '(' + H.num(x) + ')' : H.num(x); };
-  // förkortat bråk i tex
-  H.frac = function (p, q) {
-    if (q < 0) { p = -p; q = -q; }
-    var g = H.gcd(p, q) || 1; p /= g; q /= g;
-    if (q === 1) return String(p);
-    return (p < 0 ? '-' : '') + '\\frac{' + Math.abs(p) + '}{' + q + '}';
-  };
-  // tecken + term, t.ex. term(-3,'x') = "- 3x", term(1,'x',true) = "x"
-  H.term = function (c, v, first) {
-    if (c === 0) return '';
-    var abs = Math.abs(c);
-    var body = (abs === 1 && v) ? v : H.num(abs) + (v || '');
-    if (first) return (c < 0 ? '-' : '') + body;
-    return (c < 0 ? ' - ' : ' + ') + body;
-  };
-  // polynom från koefficienter, högsta graden först
-  H.poly = function (cs, v) {
-    v = v || 'x';
-    var n = cs.length - 1, out = '', first = true;
-    cs.forEach(function (c, i) {
-      var d = n - i;
-      if (c === 0) return;
-      var vv = d === 0 ? '' : (d === 1 ? v : v + '^{' + d + '}');
-      out += H.term(c, vv, first);
-      first = false;
-    });
-    return out || '0';
-  };
-  /* Graf som SVG. o = {x: [min, max], y: [min, max], xsteg, ysteg, xetikett (fn för text på x-axeln),
-   *   kurvor: [{f, farg, namn, streck}], punkter: [[x, y]], namnX: 'x', namnY: 'y'}
-   * Rutnätet följer xsteg/ysteg så att värden kan läsas av exakt. */
-  var grafNr = 0;
-  H.graf = function (o) {
-    var W = 520, Hh = 380, P = 34, id = 'plg' + (++grafNr);
-    var x0 = o.x[0], x1 = o.x[1], y0 = o.y[0], y1 = o.y[1], xs = o.xsteg || 1, ys = o.ysteg || 1;
-    var sx = function (x) { return P + (x - x0) / (x1 - x0) * (W - 2 * P); };
-    var sy = function (y) { return Hh - P - (y - y0) / (y1 - y0) * (Hh - 2 * P); };
-    var r = function (v) { return Math.round(v * 10) / 10; };
-    var out = '<svg viewBox="0 0 ' + W + ' ' + Hh + '" role="img" aria-label="' + (o.alt || 'Graf') + '" xmlns="http://www.w3.org/2000/svg">';
-    out += '<defs><clipPath id="' + id + '"><rect x="' + P + '" y="' + P + '" width="' + (W - 2 * P) + '" height="' + (Hh - 2 * P) + '"/></clipPath></defs>';
-    out += '<rect x="' + P + '" y="' + P + '" width="' + (W - 2 * P) + '" height="' + (Hh - 2 * P) + '" fill="#fff"/>';
-    var i, v, lbl = o.xetikett || function (x) { return String(x).replace('-', '−'); };
-    var nx = Math.round((x1 - x0) / xs), ny = Math.round((y1 - y0) / ys);
-    var everyX = nx > 16 ? 2 : 1, everyY = ny > 14 ? 2 : 1;
-    for (i = 0; i <= nx; i++) { v = x0 + i * xs; out += '<line x1="' + r(sx(v)) + '" y1="' + P + '" x2="' + r(sx(v)) + '" y2="' + (Hh - P) + '" stroke="#E6E6DF" stroke-width="1"/>'; }
-    for (i = 0; i <= ny; i++) { v = y0 + i * ys; out += '<line x1="' + P + '" y1="' + r(sy(v)) + '" x2="' + (W - P) + '" y2="' + r(sy(v)) + '" stroke="#E6E6DF" stroke-width="1"/>'; }
-    var ax = (y0 <= 0 && y1 >= 0) ? sy(0) : Hh - P, ay = (x0 <= 0 && x1 >= 0) ? sx(0) : P;
-    out += '<line x1="' + P + '" y1="' + r(ax) + '" x2="' + (W - P + 10) + '" y2="' + r(ax) + '" stroke="#16181D" stroke-width="1.5"/>';
-    out += '<line x1="' + r(ay) + '" y1="' + (Hh - P) + '" x2="' + r(ay) + '" y2="' + (P - 10) + '" stroke="#16181D" stroke-width="1.5"/>';
-    out += '<path d="M' + (W - P + 10) + ' ' + r(ax) + ' l-8 -4 v8 z" fill="#16181D"/><path d="M' + r(ay) + ' ' + (P - 10) + ' l-4 8 h8 z" fill="#16181D"/>';
-    out += '<text x="' + (W - P + 6) + '" y="' + r(ax + 18) + '" font-size="14" font-style="italic" fill="#16181D">' + (o.namnX || 'x') + '</text>';
-    out += '<text x="' + r(ay + 8) + '" y="' + (P - 6) + '" font-size="14" font-style="italic" fill="#16181D">' + (o.namnY || 'y') + '</text>';
-    for (i = 0; i <= nx; i++) { v = x0 + i * xs; if (Math.abs(v) < 1e-9 || i % everyX) continue; out += '<text x="' + r(sx(v)) + '" y="' + r(Math.min(ax + 16, Hh - 6)) + '" font-size="12" text-anchor="middle" fill="#555A64">' + lbl(H.round(v, 6)) + '</text>'; }
-    for (i = 0; i <= ny; i++) { v = y0 + i * ys; if (Math.abs(v) < 1e-9 || i % everyY) continue; out += '<text x="' + r(Math.max(ay - 6, 26)) + '" y="' + r(sy(v) + 4) + '" font-size="12" text-anchor="end" fill="#555A64">' + String(H.round(v, 6)).replace('-', '−').replace('.', ',') + '</text>'; }
-    if (x0 <= 0 && x1 >= 0 && y0 <= 0 && y1 >= 0) out += '<text x="' + r(sx(0) - 6) + '" y="' + r(sy(0) + 16) + '" font-size="12" text-anchor="end" fill="#555A64">0</text>';
-    var cols = ['#2456D6', '#D9480F', '#2E9E4F'];
-    (o.kurvor || []).forEach(function (k, j) {
-      var pts = [], N = 400, prev = null;
-      for (i = 0; i <= N; i++) {
-        var x = x0 + (x1 - x0) * i / N, y = k.f(x);
-        if (!isFinite(y) || y > y1 + (y1 - y0) || y < y0 - (y1 - y0)) { prev = null; continue; }
-        pts.push((prev === null ? 'M' : 'L') + r(sx(x)) + ' ' + r(sy(y))); prev = y;
-      }
-      out += '<path d="' + pts.join(' ') + '" fill="none" stroke="' + (k.farg || cols[j % 3]) + '" stroke-width="' + (k.streck ? 2 : 3) + '"' + (k.streck ? ' stroke-dasharray="7 5"' : '') + ' clip-path="url(#' + id + ')" stroke-linecap="round"/>';
-      if (k.namn) {
-        var lx = k.namnX != null ? k.namnX : x1 - (x1 - x0) * 0.08, ly = k.f(lx);
-        if (isFinite(ly) && ly < y1 && ly > y0) out += '<text x="' + r(sx(lx) + 6) + '" y="' + r(sy(ly) - 8) + '" font-size="15" font-style="italic" font-weight="600" fill="' + (k.farg || cols[j % 3]) + '">' + k.namn + '</text>';
-      }
-    });
-    (o.punkter || []).forEach(function (p) { out += '<circle cx="' + r(sx(p[0])) + '" cy="' + r(sy(p[1])) + '" r="4.5" fill="#16181D"/>'; });
-    return '<div class="pl-graf">' + out + '</svg></div>';
-  };
+  var Konto = window.Konto || null;
 
-  // "Hitta felet": en elevlösning där exakt ett steg är fel. felIndex räknas från 0.
-  H.felet = function (uppgift, steps, felIndex, forklaring, rattLosning) {
-    return {
-      typ: 'felet', ordnad: true,
-      q: 'En elev löste uppgiften: ' + uppgift + '<div class="pl-elev">' + H.steg(steps) + '</div>I vilket steg blev det fel?',
-      val: steps.map(function (_, i) { return 'Steg ' + (i + 1); }), ratt: felIndex,
-      tips: 'Kontrollera stegen ett i taget. Stämmer varje steg med det som stod i steget innan?',
-      losning: '<p>Felet är i steg ' + (felIndex + 1) + '. ' + forklaring + '</p>' + (rattLosning ? '<p style="margin-top:8px">Rätt lösning:</p>' + rattLosning : '')
-    };
-  };
-  H.steg = function (arr) { return '<ol>' + arr.map(function (s) { return '<li>' + s + '</li>'; }).join('') + '</ol>'; };
-
-  /* ---------- registrering ---------- */
-  Plugga.kurs = function (k) { Plugga.kurser.push(k); };
-  // lägg till uppgifter i ett befintligt moment, t.ex. Plugga.lagg('ma4/komplexa-tal/polar-form', [fn])
-  Plugga.lagg = function (path, uppg) {
-    var p = path.split('/'), m = findMoment(findArea(findCourse(p[0]), p[1]), p[2]);
-    if (!m) throw new Error('Okänt moment: ' + path);
-    m.uppg = m.uppg.concat(uppg);
-  };
   function findCourse(id) { return Plugga.kurser.filter(function (k) { return k.id === id; })[0]; }
   function findArea(k, id) { return k && k.omraden.filter(function (o) { return o.id === id; })[0]; }
   function findMoment(o, id) { return o && o.moment.filter(function (m) { return m.id === id; })[0]; }
@@ -143,7 +38,7 @@
   try { progress = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { progress = {}; }
   function save() { try { localStorage.setItem(KEY, JSON.stringify(progress)); } catch (e) {} syncNav(); }
   // knappen "Mina framsteg" i menyn visas först när eleven har gjort något
-  function syncNav() { if (typeof document === 'undefined') return; var el = document.getElementById('nav-framsteg'); if (el) el.hidden = !Object.keys(progress).length; }
+  function syncNav() { if (typeof document === 'undefined') return; var el = document.getElementById('nav-framsteg'); if (el) el.hidden = !Object.keys(progress).length && !(window.Konto && window.Konto.arInloggad()); }
   function mkey(k, o, m) { return k.id + '/' + o.id + '/' + m.id; }
   function rightCount(k, o, m) { return (progress[mkey(k, o, m)] || 0); }
   var KLAR = 3;
@@ -325,7 +220,7 @@
       html += '</div></div>';
     });
     if (!teori) html += npBlock();
-    html += '<p class="muted" style="font-size:14px;max-width:760px">Innehållet följer Skolverkets centrala innehåll för matematik i årskurs 7–9 (Lgr22) och gymnasiets kurser Matematik 1c–5. Går du a- eller b-spåret finns det mesta av ditt innehåll också här. Dina framsteg sparas bara i den här webbläsaren.</p>';
+    html += '<p class="muted" style="font-size:14px;max-width:760px">Innehållet följer Skolverkets centrala innehåll för matematik i årskurs 7–9 (Lgr22) och gymnasiets kurser Matematik 1c–5. Går du a- eller b-spåret finns det mesta av ditt innehåll också här. Ett moment per kurs är gratis att öva på, resten ingår i pluggpaketet. Teorin är fri att läsa.</p>';
     html += '</div></section>';
     root.innerHTML = html;
     wireSearch();
@@ -418,7 +313,7 @@
       html += '<a class="card" href="#plugga/' + k.id + '/' + o.id + '/' + m.id + '"><span class="pl-tag" style="align-self:flex-start">Moment ' + (i + 1) + '</span>' +
         '<span class="display" style="font-size:21px">' + esc(m.namn) + '</span>' +
         (m.kort ? '<span class="muted" style="font-size:15px">' + tx(m.kort) + '</span>' : '') +
-        '<span class="pl-meta">' + (done ? '<span class="pl-tag done">Klar · ' + n + ' rätt</span>' : (n ? '<span class="pl-tag">' + n + ' rätt</span>' : '')) +
+        '<span class="pl-meta">' + (m.gratis ? '<span class="pl-tag free">Gratis</span>' : '') + (done ? '<span class="pl-tag done">Klar · ' + n + ' rätt</span>' : (n ? '<span class="pl-tag">' + n + ' rätt</span>' : '')) +
         '<span class="pl-card-arrow" style="margin-left:auto">Teori och uppgifter →</span></span></a>';
     });
     html += '</div></div></section>';
@@ -442,14 +337,12 @@
       '</aside></div></div></section>';
     root.innerHTML = html;
     if (current.obs) current.obs.disconnect();
-    current = { k: k, o: o, m: m, streak: 0, num: 0, queue: [], stuck: 0 };
+    current = { k: k, o: o, m: m, streak: 0, num: 0, used: [], gen: 1, stuck: 0 };
     startTasks();
   }
 
   /* ---------- nivåer ----------
-   * Ett moment kan ha uppgifter per nivå: m.niva = { E: [...], C: [...], A: [...] }, satt med
-   * Plugga.nivaer('kurs/omrade/moment', {...}). Moment utan nivåer använder m.uppg som förut.
-   * Äldre uppgifter i m.uppg räknas som C-nivå när momentet har nivåer. */
+   * Moment med m.nivaer (från katalogen) har E/C/A-uppgifter på servern. Övriga moment har ingen väljare. */
   var NIV = {
     E: { namn: 'E-nivå', kort: 'Grunder', beskr: 'Grundläggande beräkningar och raka standarduppgifter.' },
     C: { namn: 'C-nivå', kort: 'Tillämpa', beskr: 'Baklängesproblem, ekvationstänk och vardagsnära textuppgifter.' },
@@ -459,46 +352,33 @@
   var NKEY = 'studycoach-plugga-niva';
   function savedLevel() { try { var v = localStorage.getItem(NKEY); if (NIV[v]) return v; } catch (e) {} return 'E'; }
   function saveLevel(v) { try { localStorage.setItem(NKEY, v); } catch (e) {} }
-  Plugga.nivaer = function (path, sets) {
-    var p = path.split('/'), m = findMoment(findArea(findCourse(p[0]), p[1]), p[2]);
-    if (!m) throw new Error('Okänt moment: ' + path);
-    m.niva = sets;
-  };
-  // lvl: 'E' | 'C' | 'A', eller 'EC' (nivåtestet: E och C blandat)
-  function pool(m, lvl) {
-    if (!m.niva) return m.uppg;
-    var n = m.niva;
-    if (lvl === 'EC') return (n.E || []).concat(n.C || [], m.uppg);
-    var p = (n[lvl] || []).slice();
-    return lvl === 'C' ? p.concat(m.uppg) : p;
-  }
-  Plugga.pool = pool;
-
-  // gör en uppgift av en mall (objekt eller generatorfunktion); blandar flervalsalternativen
-  function build(item) {
-    var t = typeof item === 'function' ? item(H) : item;
-    if (t.val && !t.ordnad) {
-      var order = H.shuffle(t.val.map(function (_, i) { return i; }));
-      var copy = {}; for (var key in t) copy[key] = t[key];
-      copy.val = order.map(function (i) { return t.val[i]; });
-      copy.ratt = order.indexOf(t.ratt);
-      t = copy;
-    }
-    return t;
-  }
-  Plugga.build = build;
-
   /* ---------- övningskortet: en uppgift i taget ---------- */
   var STUCK = 3;
-  function makeTask() {
-    if (!current.queue.length) {
-      // varje mall används en gång innan någon upprepas, och aldrig samma två gånger i rad
-      var q = H.shuffle(pool(current.m, current.niva));
-      if (q.length > 1 && q[0] === current.last) q.push(q.shift());
-      current.queue = q;
+  // Hämtar en uppgift från servern. current.used = mallar som eleven nyss fått, så att varje typ
+  // kommer en gång innan någon upprepas (servern väljer bland de övriga).
+  function fetchTask(gen) {
+    var c = current;
+    return (Konto ? Konto.api('generate-task', { kurs: c.k.id, omrade: c.o.id, moment: c.m.id, niva: c.niva || undefined, hoppa: c.used })
+      : Promise.resolve({ status: 0, data: {} })).then(function (r) {
+      if (gen !== c.gen || c !== current) return null;   // eleven har bytt nivå eller sida
+      if (r.status === 200 && r.data.uppgift) {
+        c.used.push(r.data.mall);
+        if (c.used.length >= r.data.antal) c.used = r.data.antal > 1 ? [r.data.mall] : [];
+        return { t: r.data.uppgift };
+      }
+      return { fel: r.status, kod: r.data && r.data.fel };
+    });
+  }
+  // nästa uppgift hämtas i förväg så att "Ny uppgift" går direkt
+  function takeTask() {
+    var p = current.next || fetchTask(current.gen);
+    current.next = null;
+    return p;
+  }
+  function prefetch() {
+    if (!current.next && current.m) {
+      var c = current, p = c.next = fetchTask(c.gen).then(function (x) { if (!(x && x.t) && c.next === p) c.next = null; return x; });
     }
-    current.last = current.queue.shift();
-    return build(current.last);
   }
 
   function levelPicker() {
@@ -509,17 +389,30 @@
     return html + '</div><p class="muted pl-level-desc" id="pl-ldesc">' + NIV[current.niva].beskr + '</p>';
   }
 
+  // Gratis moment visar uppgifterna direkt. Låsta moment kollar först inloggning och pass.
   function startTasks() {
-    current.niva = current.m.niva ? savedLevel() : null;
-    current.queue = [];
+    var c = current, wrap = document.getElementById('pl-task-wrap');
+    if (c.m.gratis) return showTasks();
+    wrap.innerHTML = '<div class="pl-task pl-loading" aria-busy="true"><span class="muted">Kollar ditt pass …</span></div>';
+    var sess = Konto ? Konto.session() : Promise.resolve(null);
+    sess.then(function (s) { return s ? Konto.profil() : null; }).then(function (p) {
+      if (c !== current) return;
+      if (Konto && Konto.harPass(p)) showTasks(); else paywall(wrap, !!(Konto && Konto.arInloggad()));
+    }, function () { if (c === current) paywall(wrap, !!(Konto && Konto.arInloggad())); });
+  }
+
+  function showTasks() {
+    current.niva = current.m.nivaer ? savedLevel() : null;
+    current.used = []; current.gen = 1; current.next = null;
     var wrap = document.getElementById('pl-task-wrap');
-    wrap.innerHTML = '<div class="pl-tasks-head"><span class="display" style="font-size:24px">Träna</span><span class="pl-streak" id="pl-streak" hidden></span></div>' +
+    wrap.innerHTML = '<div class="pl-tasks-head"><span class="display" style="font-size:24px">Träna</span>' +
+      (current.m.gratis ? '<span class="pl-tag">Gratis moment</span>' : '') + '<span class="pl-streak" id="pl-streak" hidden></span></div>' +
       (current.niva ? levelPicker() : '') + '<div id="pl-tasks" class="pl-tasks"></div>';
     wrap.querySelectorAll('.pl-level').forEach(function (b) {
       b.onclick = function () {
         var v = b.getAttribute('data-v');
         if (v === current.niva) return;
-        current.niva = v; current.queue = []; current.num = 0; current.streak = 0; setStreak();
+        current.niva = v; current.used = []; current.gen++; current.next = null; current.num = 0; current.streak = 0; setStreak();
         saveLevel(v);
         wrap.querySelectorAll('.pl-level').forEach(function (x) {
           var on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-pressed', on);
@@ -534,13 +427,91 @@
   function newTask(focus) {
     var box = document.getElementById('pl-tasks');
     if (!box) return;
-    var card = taskCard(makeTask(), ++current.num);
-    box.innerHTML = '';
-    box.appendChild(card);
-    if (focus) {
-      card.focus({ preventScroll: true });
-      if (card.getBoundingClientRect().top < 90 && window.SC) window.SC.scrollToEl(card, 96);
-    }
+    var c = current, gen = c.gen, old = box.firstChild;
+    if (old) old.setAttribute('aria-busy', 'true'); else box.innerHTML = '<div class="pl-task pl-loading" aria-busy="true"><span class="muted">Hämtar en uppgift …</span></div>';
+    takeTask().then(function (x) {
+      if (!x || c !== current || gen !== c.gen) return;
+      if (!x.t) {
+        if (x.fel === 401 || x.fel === 403) return paywall(document.getElementById('pl-task-wrap'), x.fel === 403);
+        box.innerHTML = '<div class="pl-task"><p class="pl-feedback bad" role="alert">Uppgiften gick inte att hämta. Kolla internetanslutningen och försök igen.</p>' +
+          '<div class="pl-actions"><button type="button" class="btn btn-g btn-sm" id="pl-retry">Försök igen</button></div></div>';
+        document.getElementById('pl-retry').onclick = function () { newTask(true); };
+        return;
+      }
+      var card = taskCard(x.t, ++c.num);
+      box.innerHTML = '';
+      box.appendChild(card);
+      if (focus) {
+        card.focus({ preventScroll: true });
+        if (card.getBoundingClientRect().top < 90 && window.SC) window.SC.scrollToEl(card, 96);
+      }
+      prefetch();
+    });
+  }
+
+  /* ---------- betalväggen ---------- */
+  function codeForm(id) {
+    return '<form class="pl-code" id="' + id + '" novalidate><label for="' + id + '-in"><b>Har du en elevkod från Simon?</b> Lös in den här.</label>' +
+      '<div class="pl-code-row"><input id="' + id + '-in" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="T.ex. SIMON-VT27" maxlength="40">' +
+      '<button type="submit" class="btn btn-g btn-sm">Lös in</button></div><p class="pl-code-msg" role="status" aria-live="polite"></p></form>';
+  }
+  var KOD_FEL = {
+    ogiltig: 'Koden finns inte eller är inte aktiv. Kolla stavningen.',
+    forbrukad: 'Koden har redan använts så många gånger som den får.',
+    'redan-inlost': 'Du har redan löst in den här koden.',
+    'inte-inloggad': 'Logga in först, sedan löses koden in.',
+    'ej-konfigurerad': 'Inloggningen är inte igång än. Försök igen senare.'
+  };
+  // onOk körs när koden är inlöst
+  function wireCode(id, onOk) {
+    var f = document.getElementById(id);
+    if (!f) return;
+    var inp = f.querySelector('input'), msg = f.querySelector('.pl-code-msg'), btn = f.querySelector('button');
+    f.onsubmit = function (e) {
+      e.preventDefault();
+      var kod = inp.value.trim();
+      if (kod.length < 4) { msg.className = 'pl-code-msg bad'; msg.textContent = 'Skriv in hela koden.'; inp.focus(); return; }
+      if (!Konto || !Konto.arInloggad()) {
+        if (Konto) Konto.sparaKod(kod.toUpperCase());
+        location.hash = '#plugga/konto';
+        return;
+      }
+      btn.disabled = true; msg.className = 'pl-code-msg'; msg.textContent = 'Löser in …';
+      Konto.losInKod(kod).then(function (r) {
+        btn.disabled = false;
+        if (r.status === 200 && r.data.ok) {
+          msg.className = 'pl-code-msg ok'; msg.textContent = 'Klart! Ditt pass gäller till ' + datum(r.data.premium_expires_at) + '.';
+          if (onOk) setTimeout(onOk, 900);
+        } else {
+          msg.className = 'pl-code-msg bad'; msg.textContent = KOD_FEL[r.data && r.data.fel] || 'Något gick fel. Försök igen om en stund.';
+        }
+      });
+    };
+  }
+  function datum(iso) {
+    try { return new Date(iso).toLocaleDateString('sv-SE', { day: 'numeric', month: 'long', year: 'numeric' }); } catch (e) { return String(iso).slice(0, 10); }
+  }
+  function freeMoment(k) {
+    var hit = null;
+    k.omraden.forEach(function (o) { o.moment.forEach(function (m) { if (!hit && m.gratis) hit = { o: o, m: m }; }); });
+    return hit;
+  }
+
+  // inloggad = eleven är inloggad men saknar pass
+  function paywall(wrap, inloggad) {
+    var c = current, fri = freeMoment(c.k);
+    wrap.innerHTML = '<div class="pl-wall" role="region" aria-labelledby="pl-wall-h">' +
+      '<div class="pl-wall-main"><span class="pl-tag">Ingår i pluggpaketet</span>' +
+      '<h2 class="display" id="pl-wall-h">Uppgifterna i ' + esc(c.m.namn.toLowerCase()) + ' kräver ett pass.</h2>' +
+      '<p class="muted">' + (inloggad ? 'Du är inloggad men har inget aktivt pass.' : 'Teorin ovanför är fri att läsa.') + ' Med pluggpaketet får du:</p>' +
+      '<ul class="pl-paket-list">' + PAKET.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' +
+      '<div class="pl-actions">' + (inloggad ? '' : '<a class="btn btn-p btn-sm" href="#plugga/konto">Logga in eller skapa konto</a>') +
+      '<a class="btn btn-' + (inloggad ? 'p' : 'g') + ' btn-sm" href="' + PAKET_MAIL + '">Anmäl intresse för paketet</a></div>' +
+      '<p class="muted" style="font-size:14px">Köp öppnar snart. Gratis just nu: ' +
+      (fri ? '<a href="#plugga/' + c.k.id + '/' + fri.o.id + '/' + fri.m.id + '">' + esc(fri.m.namn) + '</a> och ' : '') +
+      '<a href="#plugga/nivatest/' + c.k.id + '">nivåtestet</a>.</p></div>' +
+      codeForm('pl-wall-code') + '</div>';
+    wireCode('pl-wall-code', function () { if (c === current) startTasks(); });
   }
 
   function setStreak() {
@@ -582,6 +553,15 @@
         st.sel = +b.getAttribute('data-i');
         if (onPick) onPick();
       };
+    });
+  }
+
+  // Inloggad elev: rätt svar sparas också på servern (framsteg per nivå + streak).
+  function recordServer() {
+    if (!Konto || !Konto.arInloggad()) return;
+    var c = current;
+    Konto.api('record-progress', { kurs: c.k.id, omrade: c.o.id, moment: c.m.id, niva: c.niva || undefined }).then(function (r) {
+      if (r.status === 200) Konto.profil(true);
     });
   }
 
@@ -632,6 +612,7 @@
         current.streak++; current.stuck = 0; setStreak();
         var key = mkey(current.k, current.o, current.m);
         progress[key] = (progress[key] || 0) + 1; save();
+        recordServer();
       } else {
         st.wrong++; current.streak = 0; setStreak();
         card.classList.add('bad');
@@ -719,15 +700,8 @@
     '149 kr för 3 månaders full tillgång (engångsbetalning – ingen prenumeration)'
   ];
 
-  function diagItems(k) {
-    var all = [];
-    k.omraden.forEach(function (o, oi) { o.moment.forEach(function (m, mi) { all.push({ o: o, m: m, oi: oi, mi: mi, ord: all.length }); }); });
-    // ta första momentet i varje område, sedan andra osv., tills det är 10; visa i kursens ordning
-    var chosen = all.slice().sort(function (a, b) { return a.mi - b.mi || a.oi - b.oi; }).slice(0, DIAG_N);
-    chosen.sort(function (a, b) { return a.ord - b.ord; });
-    return chosen.map(function (x) { return { o: x.o, m: x.m, t: build(H.pick(pool(x.m, 'EC'))), ok: false }; });
-  }
-  Plugga.diagItems = diagItems;
+  // Nivåtestets uppgifter skapas på servern (/api/diagnostic), alltid gratis.
+  function findById(arr, id) { return arr.filter(function (x) { return x.id === id; })[0]; }
 
   function viewDiagStart() {
     var html = '<section><div class="wrap" style="display:flex;flex-direction:column;gap:28px">' +
@@ -745,8 +719,25 @@
   }
 
   function viewDiag(k) {
-    diag = { k: k, items: diagItems(k), i: 0 };
-    diagQuestion();
+    var mine = diag = { k: k, items: null, i: 0 };
+    root.innerHTML = '<section><div class="wrap pl-diag">' + crumbs([{ t: 'Plugga', href: '#plugga' }, { t: 'Nivåtest', href: '#plugga/nivatest' }, { t: k.namn }]) +
+      '<div class="pl-top"><span class="eyebrow">Nivåtest · ' + esc(k.namn) + '</span><h1 style="font-size:2.2rem">Förbereder testet …</h1></div>' +
+      '<div class="pl-task pl-loading" aria-busy="true"><span class="muted">Hämtar uppgifterna …</span></div></div></section>';
+    var get = Konto ? Konto.api('diagnostic?kurs=' + encodeURIComponent(k.id)) : Promise.resolve({ status: 0 });
+    get.then(function (r) {
+      if (diag !== mine) return;
+      if (r.status !== 200 || !r.data.uppgifter) {
+        root.querySelector('.pl-loading').outerHTML = '<div class="pl-task"><p class="pl-feedback bad" role="alert">Testet gick inte att hämta. Kolla internetanslutningen och försök igen.</p>' +
+          '<div class="pl-actions"><button type="button" class="btn btn-g btn-sm" id="pl-retry">Försök igen</button></div></div>';
+        document.getElementById('pl-retry').onclick = function () { viewDiag(k); };
+        return;
+      }
+      mine.items = r.data.uppgifter.map(function (x) {
+        var o = findById(k.omraden, x.omrade);
+        return { o: o, m: findById(o.moment, x.moment), t: x.uppgift, ok: false };
+      });
+      diagQuestion();
+    });
   }
 
   function diagQuestion() {
@@ -798,7 +789,7 @@
       '</div>' +
       '<div class="pl-paket"><div class="pl-paket-main"><span class="display" style="font-size:34px;line-height:1.05">Lås upp hela pluggpaketet</span>' +
       '<ul class="pl-paket-list">' + PAKET.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' +
-      '<p class="muted" style="font-size:14px">Köp är inte öppet ännu. Anmäl intresse så hör Simon av sig. Tills vidare går allt i pluggverktyget att använda gratis.</p></div>' +
+      '<p class="muted" style="font-size:14px">Köp öppnar snart. Anmäl intresse så hör Simon av sig. Har du en elevkod från Simon löser du in den på <a href="#plugga/konto">ditt konto</a>.</p></div>' +
       '<div class="pl-paket-btns"><a class="btn btn-p" href="' + PAKET_MAIL + '">Anmäl intresse</a><a class="btn btn-g" href="#intro">Boka gratis introlektion</a></div></div>' +
       '<div class="pl-actions"><button type="button" class="btn btn-g btn-sm" id="pl-diag-again">Gör om testet med nya uppgifter</button><a class="btn btn-g btn-sm" href="#plugga/nivatest">Välj annan kurs</a></div>' +
       '</div></section>';
@@ -806,13 +797,69 @@
     if (window.SC) window.SC.scrollTop();
   }
 
-  /* ---------- mina framsteg (sparas i webbläsaren, ingen inloggning) ---------- */
+  /* ---------- mina framsteg ----------
+   * Inloggad: streak, lösta uppgifter per moment och nivå (user_progress) och passets slutdatum.
+   * Inte inloggad: det som sparats i den här webbläsaren, plus en uppmaning att logga in. */
   function viewProgress() {
+    var s = Konto ? Konto.session() : Promise.resolve(null);
+    root.innerHTML = '<section><div class="wrap" style="min-height:60vh"></div></section>';
+    s.then(function (sess) {
+      if (!sess) return viewProgressLocal();
+      return Promise.all([Konto.profil(), Konto.framsteg()]).then(function (r) { viewProgressServer(r[0], r[1]); }, function () { viewProgressLocal(true); });
+    }, function () { viewProgressLocal(); });
+  }
+
+  function viewProgressServer(p, rows) {
+    var streak = Konto.streakIdag(p), today = p && p.last_active_date === Konto.idag();
+    var pass = Konto.harPass(p), total = 0;
+    // course_id + topic_id ('omrade/moment') -> {E, C, A}
+    var by = {};
+    rows.forEach(function (r) {
+      var key = r.course_id + '/' + r.topic_id;
+      (by[key] = by[key] || {})[r.difficulty] = r.solved_count;
+      total += r.solved_count;
+    });
+    var days = pass ? Math.max(0, Math.ceil((new Date(p.premium_expires_at) - Date.now()) / 864e5)) : 0;
+    var html = '<section><div class="wrap" style="display:flex;flex-direction:column;gap:28px">' +
+      crumbs([{ t: 'Plugga', href: '#plugga' }, { t: 'Mina framsteg' }]) +
+      '<div class="pl-top stagger"><span class="eyebrow">Mina framsteg</span><h1 style="font-size:2.8rem">Så långt har du kommit.</h1></div>' +
+      '<div class="pl-sum">' +
+      '<div class="pl-sum-streak"><span class="pl-sum-n">' + streak + '</span><span><b>' + (streak === 1 ? 'dag' : 'dagar') + ' i rad</b>' +
+      '<small>' + (today ? 'Du har pluggat idag. Snyggt!' : streak ? 'Lös en uppgift idag så håller du streaken vid liv.' : 'Lös en uppgift idag så startar en ny streak.') + '</small></span></div>' +
+      '<div class="pl-sum-side"><div><small class="muted">Lösta uppgifter</small><b>' + total + '</b></div>' +
+      '<div><small class="muted">Ditt pass</small>' + (pass ? '<b>Gäller till ' + esc(datum(p.premium_expires_at)) + '</b><small class="muted">' + days + (days === 1 ? ' dag' : ' dagar') + ' kvar</small>'
+        : '<b>Inget aktivt pass</b><a href="#plugga/konto">Lös in en elevkod eller anmäl intresse</a>') + '</div></div></div>';
+    var any = false;
+    Plugga.kurser.forEach(function (k) {
+      var list = [];
+      k.omraden.forEach(function (o) { o.moment.forEach(function (m) { var v = by[k.id + '/' + o.id + '/' + m.id]; if (v) list.push({ o: o, m: m, v: v }); }); });
+      if (!list.length) return;
+      any = true;
+      html += '<div class="card pl-prog"><div class="pl-prog-head"><span class="display" style="font-size:26px">' + esc(k.namn) + '</span></div>' +
+        '<div class="pl-table-wrap"><table class="pl-table"><caption class="sr">Lösta uppgifter per moment och nivå i ' + esc(k.namn) + '</caption>' +
+        '<thead><tr><th scope="col">Moment</th><th scope="col"><abbr title="E-nivå">E</abbr></th><th scope="col"><abbr title="C-nivå">C</abbr></th><th scope="col"><abbr title="A-nivå">A</abbr></th></tr></thead><tbody>';
+      list.forEach(function (x) {
+        var cell = function (l) { return x.m.nivaer || l === 'C' ? '<td>' + (x.v[l] || 0) + '</td>' : '<td class="muted" aria-label="ingen nivå">–</td>'; };
+        html += '<tr><th scope="row"><a href="#plugga/' + k.id + '/' + x.o.id + '/' + x.m.id + '">' + esc(x.m.namn) + '</a><small>' + esc(x.o.namn) + '</small></th>' + cell('E') + cell('C') + cell('A') + '</tr>';
+      });
+      html += '</tbody></table></div></div>';
+    });
+    if (!any) {
+      html += '<div class="card" style="max-width:560px"><b>Inga lösta uppgifter än.</b><span class="muted">Varje rätt svar sparas här, per moment och nivå. Gör nivåtestet för att se var du ska börja.</span>' +
+        '<div class="pl-actions" style="margin-top:8px"><a class="btn btn-p btn-sm" href="#plugga/nivatest">Gör nivåtestet</a><a class="btn btn-g btn-sm" href="#plugga">Välj kurs</a></div></div>';
+    }
+    html += '<p class="muted" style="font-size:14px">Moment utan E/C/A-nivåer räknas som C. Nivåer för fler kurser kommer.</p>';
+    root.innerHTML = html + '</div></section>';
+  }
+
+  function viewProgressLocal(failed) {
     var started = Plugga.kurser.filter(function (k) { return courseStats(k).done || k.omraden.some(function (o) { return o.moment.some(function (m) { return rightCount(k, o, m); }); }); });
     var html = '<section><div class="wrap" style="display:flex;flex-direction:column;gap:28px">' +
       crumbs([{ t: 'Plugga', href: '#plugga' }, { t: 'Mina framsteg' }]) +
       '<div class="pl-top stagger"><span class="eyebrow">Mina framsteg</span><h1 style="font-size:2.8rem">Så långt har du kommit.</h1>' +
-      '<p class="lead" style="max-width:640px">Ett moment räknas som klart efter ' + KLAR + ' rätt. Framstegen sparas bara i den här webbläsaren.</p></div>';
+      '<p class="lead" style="max-width:640px">Ett moment räknas som klart efter ' + KLAR + ' rätt. Framstegen sparas bara i den här webbläsaren.</p></div>' +
+      (failed ? '<p class="pl-feedback bad" role="alert">Dina sparade framsteg gick inte att hämta just nu. Här är det som finns i den här webbläsaren.</p>' :
+      '<div class="pl-note"><span><b>Logga in för att spara streak och framsteg per nivå</b> och se dem på alla dina enheter.</span><a class="btn btn-g btn-sm" href="#plugga/konto">Logga in</a></div>');
     if (!started.length) {
       html += '<div class="card" style="max-width:560px"><b>Du har inte börjat ännu.</b><span class="muted">Gör nivåtestet för att se var du ska börja, eller välj en kurs direkt.</span>' +
         '<div class="pl-actions" style="margin-top:8px"><a class="btn btn-p btn-sm" href="#plugga/nivatest">Gör nivåtestet</a><a class="btn btn-g btn-sm" href="#plugga">Välj kurs</a></div></div>';
@@ -831,11 +878,152 @@
     root.innerHTML = html + '</div></section>';
   }
 
+  /* ---------- kontot: logga in, skapa konto, elevkod ---------- */
+  var AUTH_FEL = {
+    'Invalid login credentials': 'Fel e-post eller lösenord.',
+    'Email not confirmed': 'Bekräfta din e-post först. Kolla inkorgen (och skräpposten).',
+    'User already registered': 'Det finns redan ett konto med den e-posten. Logga in i stället.',
+    'Password should be at least 6 characters.': 'Lösenordet måste vara minst 6 tecken.'
+  };
+  function authFel(e) { var m = e && (e.message || e.msg) || ''; return AUTH_FEL[m] || (/rate limit/i.test(m) ? 'För många försök. Vänta en stund och försök igen.' : 'Något gick fel. Försök igen om en stund.'); }
+  var GOOGLE_ICON = '<svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>';
+
+  function viewKonto(sub) {
+    root.innerHTML = '<section><div class="wrap" style="min-height:60vh"></div></section>';
+    if (!Konto) return;
+    Konto.konfigurerad().then(function (ok) {
+      if (!ok) return kontoShell('<div class="card pl-auth"><b>Inloggningen är inte igång ännu.</b><span class="muted">Nivåtestet och ett moment per kurs går att använda utan konto.</span><a class="btn btn-g btn-sm" href="#plugga/nivatest" style="align-self:flex-start">Gör nivåtestet</a></div>', 'Konto');
+      return Konto.session().then(function (sess) { if (sess && sub === 'nytt-losenord') kontoNyttLosen(); else if (sess) kontoInloggad(); else kontoLogin('in'); });
+    });
+  }
+  function kontoShell(inner, h1, lead) {
+    root.innerHTML = '<section><div class="wrap" style="display:flex;flex-direction:column;gap:28px">' +
+      crumbs([{ t: 'Plugga', href: '#plugga' }, { t: h1 }]) +
+      '<div class="pl-top stagger"><span class="eyebrow">Konto</span><h1 style="font-size:2.8rem">' + esc(h1) + '</h1>' + (lead ? '<p class="lead" style="max-width:600px">' + lead + '</p>' : '') + '</div>' +
+      inner + '</div></section>';
+  }
+
+  // mode: 'in' (logga in) eller 'ny' (skapa konto)
+  function kontoLogin(mode) {
+    var ny = mode === 'ny', kod = Konto.vantandeKod();
+    kontoShell('<div class="card pl-auth">' +
+      (kod ? '<p class="pl-note-s">Logga in eller skapa ett konto, så löses elevkoden <b>' + esc(kod) + '</b> in direkt.</p>' : '') +
+      '<button type="button" class="btn btn-g pl-google" id="pl-google">' + GOOGLE_ICON + 'Fortsätt med Google</button>' +
+      '<div class="pl-or" aria-hidden="true"><span>eller med e-post</span></div>' +
+      '<form id="pl-auth-form" novalidate>' +
+      '<label class="pl-lbl" for="pl-email">E-post</label><input class="pl-inp" id="pl-email" type="email" autocomplete="email" required>' +
+      '<label class="pl-lbl" for="pl-pw">Lösenord' + (ny ? ' <small class="muted">(minst 8 tecken)</small>' : '') + '</label>' +
+      '<input class="pl-inp" id="pl-pw" type="password" autocomplete="' + (ny ? 'new-password' : 'current-password') + '" required minlength="' + (ny ? 8 : 1) + '">' +
+      '<p class="pl-auth-msg" role="status" aria-live="polite"></p>' +
+      '<button type="submit" class="btn btn-p" id="pl-auth-go">' + (ny ? 'Skapa konto' : 'Logga in') + '</button></form>' +
+      '<div class="pl-auth-alt">' + (ny ? '<span>Har du redan ett konto?</span> <button type="button" class="pl-linkbtn" id="pl-switch">Logga in</button>'
+        : '<span>Inget konto än?</span> <button type="button" class="pl-linkbtn" id="pl-switch">Skapa konto</button><button type="button" class="pl-linkbtn" id="pl-forgot">Glömt lösenordet?</button>') + '</div>' +
+      '</div>', ny ? 'Skapa konto' : 'Logga in',
+      'Med ett konto sparas din streak och dina framsteg per nivå, och du kan lösa in en elevkod från Simon.');
+    var f = document.getElementById('pl-auth-form'), msg = f.querySelector('.pl-auth-msg'), go = document.getElementById('pl-auth-go');
+    var email = document.getElementById('pl-email'), pw = document.getElementById('pl-pw');
+    function say(t, cls) { msg.className = 'pl-auth-msg' + (cls ? ' ' + cls : ''); msg.textContent = t; }
+    document.getElementById('pl-switch').onclick = function () { kontoLogin(ny ? 'in' : 'ny'); };
+    var forgot = document.getElementById('pl-forgot');
+    if (forgot) forgot.onclick = function () {
+      if (!/.+@.+\..+/.test(email.value)) { say('Skriv din e-post ovanför först.', 'bad'); email.focus(); return; }
+      Konto.glomtLosen(email.value.trim()).then(function () { say('Om det finns ett konto med den e-posten har vi skickat en länk för att välja nytt lösenord.', 'ok'); });
+    };
+    document.getElementById('pl-google').onclick = function () {
+      this.disabled = true;
+      Konto.google().then(function (r) { if (r && r.error) { say(authFel(r.error), 'bad'); document.getElementById('pl-google').disabled = false; } });
+    };
+    f.onsubmit = function (e) {
+      e.preventDefault();
+      if (!/.+@.+\..+/.test(email.value)) { say('Skriv en giltig e-postadress.', 'bad'); email.focus(); return; }
+      if (ny && pw.value.length < 8) { say('Lösenordet måste vara minst 8 tecken.', 'bad'); pw.focus(); return; }
+      if (!pw.value) { say('Skriv ditt lösenord.', 'bad'); pw.focus(); return; }
+      go.disabled = true; say(ny ? 'Skapar kontot …' : 'Loggar in …');
+      (ny ? Konto.registrera(email.value.trim(), pw.value) : Konto.loggaIn(email.value.trim(), pw.value)).then(function (r) {
+        go.disabled = false;
+        if (r.error) return say(authFel(r.error), 'bad');
+        if (ny && !r.data.session) return say('Kontot är skapat. Vi har skickat ett mejl till ' + email.value.trim() + '. Klicka på länken i det för att logga in.', 'ok');
+        // inloggad: Konto.pa() ritar om sidan
+      }, function () { go.disabled = false; say('Kunde inte nå inloggningen. Kolla internetanslutningen.', 'bad'); });
+    };
+  }
+
+  // efter länken i "glömt lösenordet"-mejlet: eleven är inloggad och väljer ett nytt lösenord
+  function kontoNyttLosen() {
+    kontoShell('<div class="card pl-auth"><form id="pl-auth-form" novalidate>' +
+      '<label class="pl-lbl" for="pl-pw">Nytt lösenord <small class="muted">(minst 8 tecken)</small></label>' +
+      '<input class="pl-inp" id="pl-pw" type="password" autocomplete="new-password" required minlength="8">' +
+      '<p class="pl-auth-msg" role="status" aria-live="polite"></p>' +
+      '<button type="submit" class="btn btn-p" id="pl-auth-go">Spara lösenordet</button></form></div>', 'Välj nytt lösenord');
+    var f = document.getElementById('pl-auth-form'), msg = f.querySelector('.pl-auth-msg'), pw = document.getElementById('pl-pw'), go = document.getElementById('pl-auth-go');
+    f.onsubmit = function (e) {
+      e.preventDefault();
+      if (pw.value.length < 8) { msg.className = 'pl-auth-msg bad'; msg.textContent = 'Lösenordet måste vara minst 8 tecken.'; pw.focus(); return; }
+      go.disabled = true;
+      Konto.nyttLosen(pw.value).then(function (r) {
+        go.disabled = false;
+        if (r.error) { msg.className = 'pl-auth-msg bad'; msg.textContent = authFel(r.error); return; }
+        msg.className = 'pl-auth-msg ok'; msg.textContent = 'Klart! Ditt nya lösenord är sparat.';
+        setTimeout(function () { location.hash = '#plugga/konto'; }, 1200);
+      });
+    };
+  }
+
+  function kontoInloggad() {
+    var v = Konto.losInVantande(), kod = v && v.kod;
+    var losKod = v ? v.p : Promise.resolve(null);
+    losKod.then(function (kr) { return Konto.profil(!!kr).then(function (p) { return { p: p, kr: kr }; }); }).then(function (x) {
+      var p = x.p || {}, pass = Konto.harPass(p), kr = x.kr;
+      var days = pass ? Math.max(0, Math.ceil((new Date(p.premium_expires_at) - Date.now()) / 864e5)) : 0;
+      kontoShell('<div class="pl-acct">' +
+        '<div class="card pl-auth"><small class="muted">Inloggad som</small><b class="pl-email">' + esc(p.email || '') + '</b>' +
+        '<div class="pl-pass ' + (pass ? 'on' : '') + '"><small class="muted">Pluggpaketet</small>' +
+        (pass ? '<b>Aktivt till ' + esc(datum(p.premium_expires_at)) + '</b><small>' + days + (days === 1 ? ' dag' : ' dagar') + ' kvar' + (p.unlocked_via_code ? ' · upplåst med elevkod' : '') + '</small>'
+          : '<b>Inget aktivt pass</b><small>Ett moment per kurs och nivåtestet är gratis.</small>') + '</div>' +
+        '<div class="pl-actions"><a class="btn btn-p btn-sm" href="#plugga/framsteg">Mina framsteg</a><button type="button" class="btn btn-g btn-sm" id="pl-logout">Logga ut</button></div></div>' +
+        '<div class="card pl-auth">' + codeForm('pl-acct-code') +
+        (pass ? '' : '<p class="muted" style="font-size:14px">Ingen kod? Köp öppnar snart. <a href="' + PAKET_MAIL + '">Anmäl intresse för pluggpaketet</a>.</p>') + '</div>' +
+        '</div>', 'Mitt konto');
+      wireCode('pl-acct-code', function () { Konto.profil(true).then(kontoInloggad); });
+      if (kr) {
+        var m = document.querySelector('#pl-acct-code .pl-code-msg');
+        document.getElementById('pl-acct-code-in').value = kod;
+        if (kr.status === 200 && kr.data.ok) { m.className = 'pl-code-msg ok'; m.textContent = 'Elevkoden är inlöst. Ditt pass gäller till ' + datum(kr.data.premium_expires_at) + '.'; }
+        else { m.className = 'pl-code-msg bad'; m.textContent = KOD_FEL[kr.data && kr.data.fel] || 'Koden gick inte att lösa in.'; }
+      }
+      document.getElementById('pl-logout').onclick = function () { Konto.loggaUt(); };
+    }, function () {
+      kontoShell('<div class="card pl-auth"><p class="pl-feedback bad" role="alert">Kontot gick inte att hämta just nu. Försök igen om en stund.</p><button type="button" class="btn btn-g btn-sm" id="pl-logout">Logga ut</button></div>', 'Mitt konto');
+      document.getElementById('pl-logout').onclick = function () { Konto.loggaUt(); };
+    });
+  }
+
+  // Menyn: "Logga in" eller "Mitt konto", och Mina framsteg när det finns något att visa
+  function syncAccountNav() {
+    if (typeof document === 'undefined') return;
+    var a = document.getElementById('nav-konto'), inl = !!(Konto && Konto.arInloggad());
+    if (a) { a.querySelector('span').textContent = inl ? 'Mitt konto' : 'Logga in'; a.setAttribute('aria-label', inl ? 'Mitt konto' : 'Logga in'); }
+    var f = document.getElementById('nav-framsteg');
+    if (f) f.hidden = !inl && !Object.keys(progress).length;
+  }
+  // inloggning/utloggning: rita om sidan om den beror på kontot
+  if (Konto) Konto.pa(function (sess, handelse) {
+    syncAccountNav();
+    if (handelse !== 'SIGNED_IN' && handelse !== 'SIGNED_OUT') return;
+    var h = decodeURIComponent((location.hash || '').replace('#', '')).split('/');
+    if (h[0] !== 'plugga') return;
+    if (h[1] === 'konto' || h[1] === 'framsteg') return Plugga.render(h.slice(1));
+    var k = findCourse(h[1]), m = findMoment(findArea(k, h[2]), h[3]);
+    if (m && !m.gratis) Plugga.render(h.slice(1));
+  });
+
   /* ---------- routing ---------- */
   function o_title(o, k) { return 'Teori: ' + o.namn + ' – ' + k.namn; }
   Plugga.render = function (parts) {
     root = document.getElementById('plugga-root');
     if (!root) return;
+    if (current.obs) current.obs.disconnect();
+    current = {};
     var title = 'Plugga matte';
     if (parts[0] === 'teori') {
       var tk = findCourse(parts[1]), to = findArea(tk, parts[2]);
@@ -853,6 +1041,7 @@
       return;
     }
     if (parts[0] === 'framsteg') { viewProgress(); document.title = 'Mina framsteg | Studycoach'; return; }
+    if (parts[0] === 'konto') { viewKonto(parts[1]); document.title = 'Konto | Studycoach'; return; }
     var k = findCourse(parts[0]), o = findArea(k, parts[1]), m = findMoment(o, parts[2]);
     if (m) { viewMoment(k, o, m); title = m.namn + ' – ' + k.namn; }
     else if (o) { viewArea(k, o); title = o.namn + ' – ' + k.namn; }
@@ -861,4 +1050,5 @@
     document.title = title + ' | Studycoach';
   };
   syncNav();
+  syncAccountNav();
 })();
