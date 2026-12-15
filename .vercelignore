@@ -1,0 +1,5 @@
+# Skickas inte till Vercel vid deploy från terminalen
+.env
+.env.local
+.vercel
+node_modules
