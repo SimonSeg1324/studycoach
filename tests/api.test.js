@@ -159,6 +159,15 @@ async function riktigKoppling() {
   ok('efter kod: låst moment öppet', r.status === 200, r);
   r = await call('redeem-code', { body: { kod: 'SIMON-TEST' }, token: FREE });
   ok('samma kod igen', r.status === 400 && r.data.fel === 'redan-inlost', r);
+  // gräns för felaktiga kodförsök: 5 per 15 minuter, sedan 429 även för en giltig kod
+  for (const k in require('../lib/db').db()._forsok) delete require('../lib/db').db()._forsok[k];
+  for (let i = 0; i < 4; i++) await call('redeem-code', { body: { kod: 'FEL-KOD-' + i }, token: FREE });
+  r = await call('redeem-code', { body: { kod: 'FEL-KOD-X' }, token: FREE });
+  ok('femte felaktiga försöket svarar fortfarande ogiltig', r.status === 400 && r.data.fel === 'ogiltig', r);
+  r = await call('redeem-code', { body: { kod: 'FEL-KOD-Y' }, token: FREE });
+  ok('sjätte försöket: 429', r.status === 429 && r.data.fel === 'for-manga-forsok', r);
+  r = await call('redeem-code', { body: { kod: 'SIMON-TEST' }, token: PREM });
+  ok('gränsen gäller per elev', r.status === 200 && r.data.ok, r);
 
   // på Vercel går låtsasdatabasen aldrig att slå på
   process.env.VERCEL = '1'; delete process.env.SUPABASE_SERVICE_ROLE_KEY; nollstallFake();

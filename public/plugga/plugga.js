@@ -459,6 +459,7 @@
     ogiltig: 'Koden finns inte eller är inte aktiv. Kolla stavningen.',
     forbrukad: 'Koden har redan använts så många gånger som den får.',
     'redan-inlost': 'Du har redan löst in den här koden.',
+    'for-manga-forsok': 'För många felaktiga försök. Vänta en kvart och försök igen.',
     'inte-inloggad': 'Logga in först, sedan löses koden in.',
     'ej-konfigurerad': 'Inloggningen är inte igång än. Försök igen senare.'
   };

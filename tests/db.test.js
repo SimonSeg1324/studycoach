@@ -90,6 +90,24 @@ try {
   ok('B ser inte inlösningarna', (() => { try { asUser(B, 'select count(*) from public.code_redemptions'); return false; } catch (e) { return true; } })());
   ok('B ser fortfarande inte koderna', (() => { try { asUser(B, 'select count(*) from public.student_codes'); return false; } catch (e) { return true; } })());
 
+  // ---- gräns för felaktiga kodförsök ----
+  psql(null, DB, path.join(__dirname, '..', 'supabase', 'migrations', '20261215190000_kodforsok.sql'));
+  for (let i = 0; i < 5; i++) {
+    r = JSON.parse(asServer(`select public.redeem_student_code('${B}', 'GISSNING-${i}')`));
+    ok('felförsök ' + (i + 1) + ' = ogiltig', r.ok === false && r.fel === 'ogiltig', JSON.stringify(r));
+  }
+  ok('fem försök sparade', psql(`select count(*) from public.code_attempts where user_id = '${B}'`) === '5');
+  psql(`insert into public.student_codes (code, valid_months) values ('EFTER-SPARR', 3)`);
+  r = JSON.parse(asServer(`select public.redeem_student_code('${B}', 'EFTER-SPARR')`));
+  ok('sjätte försöket spärras, även med giltig kod', r.ok === false && r.fel === 'for-manga-forsok', JSON.stringify(r));
+  ok('koden räknades inte upp under spärren', psql(`select used_count from public.student_codes where code = 'EFTER-SPARR'`) === '0');
+  psql(`update public.code_attempts set attempted_at = now() - interval '16 minutes' where user_id = '${B}'`);
+  r = JSON.parse(asServer(`select public.redeem_student_code('${B}', 'EFTER-SPARR')`));
+  ok('efter 15 minuter går det igen', r.ok === true, JSON.stringify(r));
+  fails('elev läser kodförsök', `begin; set local role authenticated; select count(*) from public.code_attempts; commit;`);
+  fails('inre funktionen går inte att anropa direkt', `begin; set local role authenticated; select public.redeem_student_code_inner('${B}', 'X'); commit;`);
+  fails('service_role anropar inte heller inre funktionen', `begin; set local role service_role; select public.redeem_student_code_inner('${B}', 'X'); commit;`);
+
   // ---- betalningar: grant_premium ----
   psql(null, DB, path.join(__dirname, '..', 'supabase', 'migrations', '20261215120000_betalningar.sql'));
   const C = '33333333-3333-3333-3333-333333333333', D = '44444444-4444-4444-4444-444444444444';
@@ -158,4 +176,4 @@ try {
   psql(`drop database ${DB}`, 'postgres');
 }
 if (errors) { console.log(errors + ' fel.'); process.exit(1); }
-console.log('Databastestet: allt OK (schema, RLS, record_progress, redeem_student_code, grant_premium, lesson_bookings).');
+console.log('Databastestet: allt OK (schema, RLS, record_progress, redeem_student_code, grant_premium, lesson_bookings, kodförsök).');
