@@ -6,35 +6,35 @@ Rör aldrig `main` och slå inte ihop något förrän Simon säger att hela uppg
 
 ## Tech-stack
 - Frontend: ren HTML/CSS/JS (ES5, IIFE:er) i `public/`. Backend: Vercel Serverless Functions (Node, CommonJS) i `api/`.
-- Supabase: Auth (e-post/lösenord + Google, PKCE) och Postgres med RLS. Enda beroendet: `@supabase/supabase-js`.
-- KaTeX (`public/plugga/katex/`), GSAP + Lenis + Supabase UMD (`public/vendor/`). Instrument Serif/Sans, CSS-variabler i index.html.
+- Supabase: Auth (e-post/lösenord + Google, PKCE) + Postgres med RLS. Stripe Checkout (betalning), Resend (mejl), Vercel Cron.
+- Beroenden: `@supabase/supabase-js`, `stripe`. KaTeX, GSAP, Lenis, Supabase UMD ligger i `public/`. CSS-variabler i index.html.
 
 ## Filer
-- `public/index.html` – vyer, meny (Plugga-pill, Mina framsteg, Logga in/Mitt konto), CSS, routern `show()`.
-- `public/plugga/plugga.js` – vyer, övningskort, betalvägg, nivåtest, Mina framsteg, konto, `parse`/`check`.
-- `public/plugga/konto.js` – `Konto`: Supabase-klienten (laddas lat), session, profil, `Konto.api(...)`.
-- `public/plugga/katalog.js` – BYGGS (gitignorerad) av `scripts/bygg-katalog.js`: kurser + teori, inga uppgifter.
-- `lib/innehall/*.js` – kursinnehåll och generatorer, BARA på servern. `lib/motor.js` (Plugga.H, kurs/lagg/nivaer,
-  pool, build), `lib/innehall.js` (ladda, katalog, nyUppgift, nivatest), `lib/gratis.js` (gratis moment, ett per kurs).
-- `lib/db.js` (Supabase med service_role, eller låtsasdatabas om `STUDYCOACH_FAKE_DB=1`, aldrig på Vercel),
-  `lib/auth.js` (JWT -> användare + profil + pass), `lib/pass.js` (harPass, streak i svensk tid), `lib/http.js`.
-- `supabase/migrations/20261215000000_grund.sql` – tabeller, RLS, trigger, `record_progress`, `redeem_student_code`.
+- `public/index.html` – vyer, meny, CSS, routern `show()`. `public/plugga/plugga.js` – vyer, övningskort, betalvägg,
+  köp (`#plugga/kop`), tack (`#plugga/tack`), förnyelsebanderoll, nivåtest, framsteg, konto. `konto.js` – `Konto` (session, `api()`, `kop()`).
+- `public/plugga/katalog.js` BYGGS (gitignorerad) av `scripts/bygg-katalog.js`: kurser + teori, inga uppgifter.
+- `lib/innehall/*.js` – kursinnehåll och generatorer, BARA på servern. `lib/innehall.js` (nyUppgift, nivatest, forhandsvisning),
+  `lib/motor.js`, `lib/gratis.js` (ett gratis moment per kurs), `lib/pass.js`, `lib/auth.js`, `lib/http.js` (inkl. `lasRaText`).
+- `lib/db.js` – Supabase med service_role, eller låtsasdatabas (`STUDYCOACH_FAKE_DB=1`, aldrig på Vercel).
+- `lib/betalning.js` (Stripe: session + webhook-logik), `lib/epost.js` (Resend), `lib/site.js` (sidans adress).
+- `supabase/migrations/`: `…grund.sql` (tabeller, RLS, record_progress, redeem_student_code), `…betalningar.sql` (payments, grant_premium).
 
 ## API (`api/*.js`)
-- `GET /api/config` – publik Supabase-URL + anon-nyckel. `GET /api/diagnostic?kurs=` – nivåtest, alltid gratis.
-- `POST /api/generate-task {kurs,omrade,moment,niva,hoppa}` – gratis moment utan login; annars Bearer-JWT +
-  has_premium + premium_expires_at > now (401 inte inloggad, 403 `kraver-pass`).
-- `POST /api/record-progress {kurs,omrade,moment,niva}` – inloggad; user_progress +1 och streak. Utan nivåer = C.
-- `POST /api/redeem-code {kod}` – inloggad; giltig kod -> pass i valid_months.
+- `GET /api/config` – Supabase-URL, anon-nyckel, `betalning` (true om STRIPE_SECRET_KEY finns). `GET /api/diagnostic?kurs=` – nivåtest, gratis.
+- `POST /api/generate-task` – gratis moment utan login, annars JWT + giltigt pass (401, 403 `kraver-pass`). `GET /api/preview` – låst moments fråga, aldrig facit.
+- `POST /api/record-progress`, `POST /api/redeem-code {kod}` – inloggad.
+- `POST /api/create-checkout` – inloggad; Stripe Checkout 149 kr SEK, engångsköp; svarar `{url}`. Ger INTE pass.
+- `POST /api/stripe-webhook` – verifierar signaturen på rå kropp; `checkout.session.completed` (+ `async_payment_succeeded`) med
+  `payment_status=paid` -> `grant_premium` (+3 mån på det längsta av nu/slutdatum, nollställer påminnelse, idempotent via `payments`).
+- `GET /api/cron/check-renewals` – Vercel Cron 07:00 UTC dagligen; kräver `Authorization: Bearer CRON_SECRET`. Pass som går ut
+  inom 7 dagar och `renewal_reminder_sent=false` får mejl via Resend, sedan flaggan true. Misslyckat mejl försöks igen nästa dygn.
 
-## Databas (Supabase)
-- `profiles` (id=auth.users, email, has_premium, premium_expires_at, stripe_customer_id, unlocked_via_code,
-  current_streak, last_active_date, renewal_reminder_sent), `user_progress` (user_id, course_id, topic_id =
-  'omrade/moment', difficulty E/C/A, solved_count; unik per elev+moment+nivå), `student_codes` (code VERSALER).
-- RLS: elever får bara SELECT på egna rader. Alla skrivningar via servern/SQL-funktionerna. Koderna syns aldrig.
+## Miljövariabler (Vercel, Production; aldrig i repot)
+- `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`,
+  `RESEND_API_KEY`, `RESEND_FROM` (verifierad domän krävs för att mejla elever), `CRON_SECRET`, valfri `SITE_URL`.
 
 ## Starta och testa
-- `npm install`, sedan `node scripts/dev.js` (http://localhost:3000). `.env.local` med variablerna i `.env.example`,
-  eller `STUDYCOACH_FAKE_DB=1` (användare elev-gratis/elev-premium, koden SIMON-TEST).
-- `npm test`: plugga, teori, api, db (db kräver PGHOST/PGPORT/PGUSER). Känd bugg: `parse()` läser "2 1/2" som 10,5.
+- `npm install`, `node scripts/dev.js` (localhost:3000), `.env.local` enligt `.env.example`, eller `STUDYCOACH_FAKE_DB=1`
+  (+ `STUDYCOACH_FAKE_STRIPE=1`: köp ger pass direkt; elever elev-gratis/elev-premium, kod SIMON-TEST).
+- `npm test`: plugga, teori, api, betalning, db (db kräver PGHOST/PGPORT/PGUSER). Känd bugg: `parse()` läser "2 1/2" som 10,5.
 - Ta INTE Playwright-skärmbilder om Simon inte uttryckligen ber om det (tester och konsolkontroller går bra).

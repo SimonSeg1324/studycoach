@@ -192,6 +192,13 @@ Steg för steg:
 | **Transaktion** | Flera databasändringar som sker allt-eller-inget. |
 | **Betalvägg (paywall)** | Rutan som visas i stället för uppgifterna när man saknar pass. |
 
+**Webhook** – ett anrop som en annan tjänst (Stripe) gör till vår server när något har hänt.
+**Idempotent** – ger samma resultat om man gör det en gång eller flera.
+**Cron** – schema för jobb som körs automatiskt vid bestämda tider (`0 7 * * *` = varje dag 07:00 UTC).
+**HMAC / signatur** – ett fingeravtryck av ett meddelande som bara den som kan hemligheten kan räkna ut.
+**Stripe Checkout** – Stripes färdiga betalsida; vi hanterar aldrig kortnummer.
+**Resend** – tjänst för att skicka mejl via ett enkelt API-anrop.
+
 ## 8. Hur man startar projektet
 
 1. Öppna en terminal i projektmappen och kör `npm install` en gång (hämtar Supabase-biblioteket, som `pip install`).
@@ -420,7 +427,117 @@ längre pass behålls det.
 
 ---
 
-## 12. Logg
+## 12. Betalningar: Stripe, webhooks, Cron och Resend
+
+Nu kan en elev köpa ett pass själv: **149 kr, en gång, 3 månaders full tillgång, ingen prenumeration**. Och några dagar
+innan passet tar slut skickas ett vänligt mejl automatiskt. Här är de fyra nya delarna.
+
+### 12.1 Stripe Checkout: någon annan tar emot pengarna
+Vi bygger **ingen egen betalsida** och hanterar aldrig kortnummer. Det är både farligt och lagstadgat krångligt. I stället
+skickar vi eleven till en färdig betalsida hos **Stripe** (`mode: 'payment'` = engångsköp). Stripe tar emot kortet, kollar
+med banken och skickar kvitto.
+
+Liknelse: du driver ett fik och har en **kortterminal** från en bank. Du ger kunden terminalen, kunden slår sin kod, och banken
+säger "betalt". Du rör aldrig kortet. Stripe Checkout är terminalen, fast på webben.
+
+Vår server ber Stripe skapa en "session" (ett kassakvitto-i-väntan) med pris `14900` (öre, alltså 149 kr), valuta `sek` och
+elevens id inskrivet (`client_reference_id` och `metadata`). Stripe svarar med en webbadress, och webbläsaren hoppar dit.
+Priset skickas från **servern**, aldrig från webbläsaren, annars kunde en elev ändra det till 1 kr.
+
+### 12.2 Webhook: Stripe ringer oss
+Efter betalningen skickas eleven tillbaka till vår sida. **Men den sidan bevisar ingenting**: vem som helst kan skriva
+adressen `?betalning=klar` i webbläsaren. Därför ges passet aldrig när eleven kommer tillbaka. Det ges när **Stripe själv
+ringer vår server**: ett POST-anrop till `/api/stripe-webhook` med texten "den här sessionen är betald".
+
+Liknelse: du beställer pizza. Att kuriren **säger** "den är betald" vid dörren räcker inte för restaurangen. De vill ha ett
+besked från **kassan**. Webhooken är beskedet från kassan.
+
+Men hur vet vi att det verkligen är Stripe som ringer och inte en elev som låtsas? Med en **signatur**. Stripe och vi delar en
+hemlighet (`STRIPE_WEBHOOK_SECRET`). Stripe räknar ut en kod från hela meddelandet plus hemligheten (en HMAC, en sorts
+fingeravtryck som bara den som kan hemligheten kan göra) och skickar med den. Vi räknar ut samma kod. Matchar den inte svarar vi
+400 och gör ingenting. Det är därför vi läser kroppen som **rå text**: ändras ens ett mellanslag blir fingeravtrycket ett annat.
+
+Matematiskt: signaturen är `f(hemlighet, meddelande)` där `f` är enkel att räkna framåt men ogörlig att vända, ungefär som att det
+är lätt att multiplicera två stora primtal men svårt att faktorisera produkten.
+
+### 12.3 Samma betalning två gånger? Idempotens
+Stripe kan skicka **samma** webhook flera gånger (om vi svarar för sent, eller av en miss). Eleven får inte 6 månader för en
+betalning. Lösningen heter **idempotens**: att göra samma sak två gånger ger samma resultat som en gång (som att trycka på
+hissknappen flera gånger, hissen kommer ändå bara en gång; matematiskt `f(f(x)) = f(x)`).
+
+I databasen: tabellen `payments` har Stripe-sessionens id som **primärnyckel**. Funktionen `grant_premium` försöker lägga in
+raden. Finns den redan (`on conflict do nothing` och `row_count = 0`) stannar den. Allt sker i en transaktion med raden låst
+(`for update`), så två webhooks samtidigt kan inte båda slinka förbi.
+
+Förlängningen räknas i SQL: `greatest(coalesce(premium_expires_at, now()), now()) + interval '3 months'`. Alltså: har du tid
+kvar läggs 3 månader **efter** slutdatumet (inga dagar går förlorade), annars räknas de från nu. Python-varianten:
+`start = max(slut or nu, nu); nytt_slut = start + 3 månader`.
+
+### 12.4 Från betalning till upplåst sida, steg för steg
+```
+ Eleven                Webbläsaren           Vår server (Vercel)          Stripe              Supabase
+   |  klickar "Betala"      |                        |                       |                    |
+   |----------------------->| POST /api/create-checkout (med inloggnings-JWT) |                    |
+   |                        |----------------------->|  skapar session (149 kr, elevens id)       |
+   |                        |                        |---------------------->|                    |
+   |                        |      {url}             |<----------------------|                    |
+   |                        |<-----------------------|                       |                    |
+   |  hoppar till Stripes betalsida                  |                       |                    |
+   |----------------------------------------------------------------------->|  kort + bank       |
+   |  tillbaka till /?betalning=klar -> #plugga/tack  |                       |                    |
+   |  (sidan väntar och frågar profilen var 1,5 s)    |   POST /api/stripe-webhook (signerad)      |
+   |                        |                        |<----------------------|                    |
+   |                        |                        | kollar signaturen, anropar grant_premium -->|
+   |                        |                        |                       |  has_premium = true |
+   |                        |                        |                       |  slutdatum + 3 mån  |
+   |  tack-sidan ser det nya slutdatumet -> "Hela Studycoach är upplåst"       |                    |
+```
+Eleven behöver aldrig logga ut och in, eftersom sidan läser profilen på nytt (`Konto.profil(true)`) tills slutdatumet har flyttats.
+Ibland är webhooken några sekunder sen. Tack-sidan väntar upp till 40 sekunder och säger sedan ärligt att bekräftelsen är på väg.
+
+### 12.5 Vercel Cron: en väckarklocka för servern
+En serverfunktion kör bara när någon anropar den. För saker som ska hända **utan** att någon klickar (dagliga påminnelser) har
+Vercel **Cron Jobs**: i `vercel.json` står `"crons": [{"path": "/api/cron/check-renewals", "schedule": "0 7 * * *"}]`.
+Texten `0 7 * * *` är cron-språk för "minut 0, timme 7, varje dag" (07:00 UTC). Vercel gör då ett GET-anrop till adressen.
+Gratisplanen (Hobby) tillåter en körning per dygn, och den kan ske när som helst under den timmen.
+
+Problemet: adressen är offentlig, så vem som helst kunde anropa den. Därför har den ett lösenord: Vercel skickar automatiskt
+`Authorization: Bearer <CRON_SECRET>` om miljövariabeln `CRON_SECRET` finns, och vi jämför (tidssäkert, med
+`crypto.timingSafeEqual`). Fel eller saknad hemlighet ger 401/503.
+
+Cron-anrop kan i sällsynta fall komma två gånger. Därför är även den funktionen **idempotent**: samma elev och samma slutdatum ger
+samma `Idempotency-Key` till Resend, och `renewal_reminder_sent` sätts bara efter att mejlet gått iväg. Misslyckas ett mejl lämnas
+flaggan orörd och nästa dygns körning försöker igen.
+
+### 12.6 Resend: mejl utan egen mejlserver
+Att skicka mejl från en egen server hamnar ofta i skräpposten. **Resend** är en tjänst som sköter det: vi gör ett enda
+HTTP-anrop (`POST https://api.resend.com/emails`) med avsändare, mottagare, ämne och text. Gratisplanen räcker gott (100 mejl per dag).
+**Viktigt:** utan en egen, verifierad domän får Resend bara skicka till kontoägarens egen adress. För att mejla elever behövs alltså
+en domän (t.ex. `studycoach.se`) som läggs in i Resend. Det är också därför avsändaren ligger i en miljövariabel (`RESEND_FROM`).
+
+### 12.7 Hemligheter och säkerhet i det här steget
+- `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `RESEND_API_KEY`, `CRON_SECRET` finns bara som miljövariabler på Vercel.
+- Passet ges bara av webhooken (signerad) via `service_role`. Webbläsaren kan inte ge sig själv pass, och `payments` kan eleven inte ens läsa (RLS utan policy).
+- Förhandsvisningen i betalväggen (`/api/preview`) skickar bara frågan och svarsrutorna, aldrig tips, lösning eller facit. Testet kontrollerar det för varje moment.
+
+### 12.8 Intervjufrågor
+**Fråga 1: "Hur vet ni att en betalning har gått igenom?"**
+*Svar:* "Inte genom att eleven kommer tillbaka till vår tack-sida, för den adressen kan vem som helst öppna. Stripe skickar en webhook
+till vår server när betalningen är klar. Vi verifierar signaturen på den råa kroppen med en delad hemlighet, och först då ger vi passet,
+i en databasfunktion med servernyckeln. Tack-sidan visar bara det som databasen redan säger."
+
+**Fråga 2: "Vad händer om Stripe skickar samma webhook två gånger?"**
+*Svar:* "Inget extra. Jag sparar varje betalning i en tabell med Stripe-sessionens id som primärnyckel. Databasfunktionen lägger in raden
+och förlänger bara om raden var ny, allt i en transaktion med låst rad. Det är idempotens: samma anrop två gånger ger samma resultat
+som en gång. Jag har ett test mot en riktig Postgres som kör just det."
+
+**Fråga 3: "Hur skyddar ni webhooken och cron-jobbet så att ingen annan kan anropa dem?"**
+*Svar:* "Webhooken kräver en giltig Stripe-signatur, annars 400. Cron-routen kräver `Authorization: Bearer CRON_SECRET`, som Vercel
+skickar själv, och jag jämför med `timingSafeEqual`. Saknas hemligheten svarar routen 503 i stället för att vara öppen."
+
+---
+
+## 13. Logg
 
 | Datum | Vad vi gjorde | Varför |
 |---|---|---|
@@ -429,3 +546,4 @@ längre pass behålls det.
 | 2026-12-15 | Ny meny med Plugga-pill, startsidesektion, ett övningskort i taget med Fastnat-ruta, nivåer E/C/A för Åk 9 (9 moment), gratis nivåtest för alla kurser och Mina framsteg. | Göra Plugga till en tydlig, interaktiv del av sajten, och få en naturlig väg från gratis övning till lektion eller betalpaket. |
 | 2026-12-15 | Backend-grunden: Vercel-struktur (`public/`, `api/`, `lib/`), Supabase-schema med RLS, inloggning (e-post + Google), betalvägg, uppgifter från servern, framsteg och streak på servern, elevkoder och Mina framsteg för inloggade. | Freemium: gratis nivåtest och ett moment per kurs, resten kräver pass. Generatorerna får inte ligga i webbläsaren. |
 | 2026-12-15 | Vercel-projektet skapat och kopplat till GitHub, Supabase-nycklar inlagda som miljövariabler. Grenen feat/saas-upgrade är Production Branch, main deployas inte. | Testa hela kedjan (inloggning, elevkod, pass) mot riktig databas innan något går live på riktigt. |
+| 2026-12-15 | Del 2: Stripe Checkout (149 kr, engångsköp) och signerad webhook, tack-sida som väntar på passet, betalvägg med förhandsvisning, förnyelsebanderoll vid 14 dagar kvar, dagligt påminnelsemejl via Vercel Cron och Resend. | Elever ska kunna köpa och förnya själva, och få en påminnelse innan passet tar slut. |

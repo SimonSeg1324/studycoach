@@ -18,6 +18,10 @@ plugga/katalog.js  kurser + teori          GET  /api/diagnostic   (gratis)      
 plugga/konto.js    Supabase Auth, JWT ───► POST /api/generate-task (pass-skydd)     profiles
 plugga/plugga.js   vyer, rättning          POST /api/record-progress ──────────►   user_progress
                                            POST /api/redeem-code     ──────────►   student_codes
+                                           GET  /api/preview (fråga, aldrig facit)  payments
+                                           POST /api/create-checkout ──► Stripe Checkout (149 kr)
+                                           POST /api/stripe-webhook ◄── Stripe (signerad) ──► grant_premium
+                                           GET  /api/cron/check-renewals ◄── Vercel Cron ──► Resend (mejl)
          ▲  läser egna rader direkt (RLS)  lib/innehall/  generatorer (bara här)   SQL-funktioner:
          └───────────────────────────────────────────────────────────────────────  record_progress,
                                                                                   redeem_student_code
@@ -56,6 +60,8 @@ moment kräver ett aktivt pass: `has_premium = true` och `premium_expires_at > n
 - `lib/innehall/*.js` – kursinnehållet. Körs i en `vm`-sandlåda av `lib/innehall.js`, som också bygger katalogen,
   skapar uppgifter (`nyUppgift`, aldrig samma mall igen förrän alla använts) och nivåtest (`nivatest`).
 - `lib/auth.js` – verifierar JWT:n hos Supabase Auth, hämtar profilen och avgör om passet gäller (`lib/pass.js`).
+- `lib/betalning.js` – Stripe-sessionens parametrar och webhook-logiken (bara `paid` och vår produkt ger pass).
+  `lib/epost.js` – påminnelsemejlet och Resend-anropet. `lib/site.js` – sidans adress för länkar.
 - `lib/db.js` – Supabase med `service_role`, eller en låtsasdatabas i minnet för lokal utveckling och tester
   (`STUDYCOACH_FAKE_DB=1`, går inte att slå på på Vercel).
 
@@ -64,6 +70,8 @@ moment kräver ett aktivt pass: `has_premium = true` och `premium_expires_at > n
   och nivå), `student_codes`.
 - RLS: `select` på egna rader för inloggade; inga skrivpolicys; `student_codes` helt stängd för klienter.
 - `record_progress()` – låser profilraden, räknar streak i svensk tid och gör upsert på framsteget i en transaktion.
+- `payments` + `grant_premium()` (migration `…betalningar.sql`) – kvitto per Stripe-session (primärnyckel = idempotens),
+  +3 månader på det längsta av nu och nuvarande slutdatum, nollställer `renewal_reminder_sent`.
 - `redeem_student_code()` – låser kodraden (`for update`), kontrollerar aktiv/förbrukad/redan inlöst, räknar upp och ger pass.
 
 ## Flöde: en låst uppgift
@@ -73,6 +81,14 @@ moment kräver ett aktivt pass: `has_premium = true` och `premium_expires_at > n
 3. `POST /api/generate-task` med JWT. Servern: gratis? annars giltig JWT (401) och aktivt pass (403). Sedan genereras uppgiften.
 4. Eleven svarar; `check()` rättar i webbläsaren. Rätt svar → `POST /api/record-progress` → `record_progress()`.
 
+## Flöde: köp och förnyelse
+
+1. Betalväggen / köpsidan / banderollen → `Konto.kop()` → `POST /api/create-checkout` → Stripe Checkout.
+2. Stripe → `POST /api/stripe-webhook` (signatur på rå kropp) → `grant_premium()`. Eleven landar på `/?betalning=klar`,
+   som `konto.js` skriver om till `#plugga/tack`; den sidan läser profilen var 1,5 s tills slutdatumet har flyttats.
+3. Dagligen 07:00 UTC: `GET /api/cron/check-renewals` (Bearer `CRON_SECRET`) → mejl via Resend till pass som går ut inom
+   7 dagar → `renewal_reminder_sent = true`. Banderollen i Plugga och Mina framsteg visas vid högst 14 dagar kvar.
+
 ## Kvalitet och test (`npm test`)
 
 - `tests/plugga.test.js` – kör varje generator 300 gånger (cirka 79 000 varianter): facit godkänns av `check()`, fel svar
@@ -80,13 +96,17 @@ moment kräver ett aktivt pass: `has_premium = true` och `premium_expires_at > n
 - `tests/teori.test.js` – teorin i katalogen renderas och har balanserade HTML-taggar.
 - `tests/api.test.js` – alla routes med låtsasdatabasen (401/403/404/400, gratis vs låst, kodinlösning, streak) och att
   den riktiga Supabase-kopplingen gör rätt anrop mot Auth och PostgREST.
+- `tests/betalning.test.js` – checkout-parametrar, webhook med riktig Stripe-signatur (fel signatur, dubbletter, unpaid,
+  annan produkt, databasfel → 500), förhandsvisning utan facit, cron (hemlighet, 7-dagarsfönster, flaggor, Resend-fel).
 - `tests/db.test.js` – migrationen mot en riktig Postgres 16: RLS (elev ser bara sig själv, kan inte ge sig premium),
-  streak över dagar, kodinlösning (förbrukad, inaktiv, samma kod två gånger, längre pass behålls) och kaskadradering.
+  streak över dagar, kodinlösning (förbrukad, inaktiv, samma kod två gånger, längre pass behålls), `grant_premium` och kaskadradering.
 - Webbläsartest med Playwright i 375/768/1280 px och Lighthouse (mobil) före varje release.
 
 ## Begränsningar och nästa steg
 
-- Betalning (Stripe) saknas: 149 kr-knappen är en intresseanmälan. `stripe_customer_id` och `renewal_reminder_sent` finns förberedda.
+- Betalning kräver att Simon lägger in Stripe-, Resend- och Cron-variablerna (se CLAUDE.md) och kör migrationen `…betalningar.sql`. Utan `STRIPE_SECRET_KEY` visas "Köp öppnar snart" och intresseanmälan.
+- Resends gratisplan får utan egen verifierad domän bara mejla kontoägaren: påminnelsemejl till elever kräver en domän.
+- Cron på Hobby-planen körs en gång per dygn, någon gång under den timmen.
 - E/C/A finns för Åk 9; övriga 88 moment har en nivå (räknas som C).
 - Ingen rate limiting på `/api/redeem-code` ännu; elevkoder bör vara långa och slumpade.
 - `record-progress` litar på att klienten säger att svaret var rätt (påverkar bara elevens egen statistik).
