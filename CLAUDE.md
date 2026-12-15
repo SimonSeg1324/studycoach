@@ -36,5 +36,5 @@ Rör aldrig `main` och slå inte ihop något förrän Simon säger att hela uppg
 ## Starta och testa
 - `npm install`, sedan `node scripts/dev.js` (http://localhost:3000). `.env.local` med variablerna i `.env.example`,
   eller `STUDYCOACH_FAKE_DB=1` (användare elev-gratis/elev-premium, koden SIMON-TEST).
-- `npm test`: plugga.test (RUNS=300), teori.test, api.test, db.test (kräver PGHOST/PGPORT/PGUSER, annars hoppas den över).
-- Känd bugg: `parse()` tar bort mellanslag, så "2 1/2" tolkas som 10,5.
+- `npm test`: plugga, teori, api, db (db kräver PGHOST/PGPORT/PGUSER). Känd bugg: `parse()` läser "2 1/2" som 10,5.
+- Ta INTE Playwright-skärmbilder om Simon inte uttryckligen ber om det (tester och konsolkontroller går bra).
