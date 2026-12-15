@@ -107,8 +107,20 @@ async function riktigKoppling() {
   ok('konstiga id -> 400', r.status === 400, r);
   r = await call('generate-task', { method: 'GET' });
   ok('GET -> 405', r.status === 405, r);
-  r = await call('generate-task', { body: { kurs: 'ak7', omrade: 'tal', moment: 'negativa-tal', niva: 'A' } });
-  ok('moment utan nivåer: ingen nivå', r.status === 200 && r.data.niva === null, r.data);
+  // ett gratis moment som (ännu) saknar E/C/A; när alla moment har nivåer hoppas kontrollen över
+  const utanNiva = (() => {
+    const P = require('../lib/innehall').ladda();
+    for (const g of require('../lib/gratis')) {
+      const [k, o, m] = g.split('/');
+      const mm = P.kurser.find(x => x.id === k).omraden.find(x => x.id === o).moment.find(x => x.id === m);
+      if (!mm.niva) return { kurs: k, omrade: o, moment: m };
+    }
+    return null;
+  })();
+  if (utanNiva) {
+    r = await call('generate-task', { body: { ...utanNiva, niva: 'A' } });
+    ok('moment utan nivåer: ingen nivå', r.status === 200 && r.data.niva === null, r.data);
+  }
 
   // varje mall kommer en gång innan någon upprepas (klienten skickar hoppa = nyss använda)
   let used = [], seen = [];
@@ -140,9 +152,12 @@ async function riktigKoppling() {
   ok('andra rätt, samma dag', r.data.solved_count === 2 && r.data.current_streak === 1, r.data);
   r = await call('record-progress', { body: { ...fritt, niva: 'X' }, token: FREE });
   ok('ogiltig nivå -> 400', r.status === 400, r);
-  r = await call('record-progress', { body: { kurs: 'ak7', omrade: 'tal', moment: 'negativa-tal', niva: 'A' }, token: FREE });
   const { _framsteg } = require('../lib/db').db();
-  ok('moment utan nivåer sparas som C', r.status === 200 && _framsteg['elev-gratis|ak7|tal/negativa-tal|C'] === 1, _framsteg);
+  if (utanNiva) {
+    r = await call('record-progress', { body: { ...utanNiva, niva: 'A' }, token: FREE });
+    const nyckel = 'elev-gratis|' + utanNiva.kurs + '|' + utanNiva.omrade + '/' + utanNiva.moment + '|C';
+    ok('moment utan nivåer sparas som C', r.status === 200 && _framsteg[nyckel] === 1, _framsteg);
+  }
   r = await call('record-progress', { body: { ...lastMoment, niva: 'E' }, token: FREE });
   ok('låst moment utan pass räknas inte', r.status === 403, r);
 
