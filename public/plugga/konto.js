@@ -12,6 +12,14 @@
   var Konto = window.Konto = {};
   var cfgP = null, klientP = null, sb = null, session = null, profilP = null, lyssnare = [];
   var VANTANDE_KOD = 'studycoach-elevkod';
+  var FORE_KOP = 'studycoach-fore-kop', FRAN = 'studycoach-fran', TILLBAKA = 'studycoach-tillbaka';
+
+  // Tillbaka från Stripe: /?betalning=klar eller ?betalning=avbruten skrivs om till sidorna #plugga/tack och #plugga/kop.
+  // Görs direkt här, innan routern i index.html läser adressen.
+  (function () {
+    var m = /[?&]betalning=(klar|avbruten)/.exec(location.search);
+    if (m) history.replaceState(null, '', location.pathname + (m[1] === 'klar' ? '#plugga/tack' : '#plugga/kop/avbruten'));
+  })();
 
   function config() {
     if (!cfgP) {
@@ -70,6 +78,9 @@
     return klientP;
   };
 
+  // Är betalning påslagen på servern (STRIPE_SECRET_KEY finns)?
+  Konto.betalning = function () { return config().then(function (c) { return !!c.betalning; }); };
+
   Konto.konfigurerad = function () { return config().then(function (c) { return !!c.konfigurerad; }); };
 
   // Inloggad session eller null. Laddar inte biblioteket i onödan.
@@ -104,6 +115,8 @@
 
   // Samma regel som servern: has_premium och ett slutdatum i framtiden.
   Konto.harPass = function (p) { return !!(p && p.has_premium && p.premium_expires_at && new Date(p.premium_expires_at).getTime() > Date.now()); };
+  // Hela dagar kvar av passet (0 om det saknas eller gått ut). Rundas uppåt: 0,2 dygn kvar = 1 dag.
+  Konto.dagarKvar = function (p) { return Konto.harPass(p) ? Math.max(0, Math.ceil((new Date(p.premium_expires_at).getTime() - Date.now()) / 864e5)) : 0; };
 
   // Streaken som den ser ut idag: har eleven missat en hel dag är den bruten (0).
   function svDatum(d) { return new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Stockholm', year: 'numeric', month: '2-digit', day: '2-digit' }).format(d); }
@@ -146,6 +159,32 @@
     }).then(function (r) {
       return r.json().catch(function () { return {}; }).then(function (d) { return { status: r.status, data: d }; });
     }, function () { return { status: 0, data: { fel: 'natverk' } }; });
+  };
+
+  /* ---------- köp ---------- */
+  function lagra(k, v) { try { if (v == null) sessionStorage.removeItem(k); else sessionStorage.setItem(k, v); } catch (e) {} }
+  function lasLagrat(k) { try { return sessionStorage.getItem(k); } catch (e) { return null; } }
+  Konto.foreKop = function () { return lasLagrat(FORE_KOP); };
+  Konto.glomForeKop = function () { lagra(FORE_KOP, null); };
+  // sidan eleven var på när hen möttes av betalväggen, så att "Fortsätt plugga" tar hen tillbaka
+  Konto.sparaFran = function (hash) { lagra(FRAN, hash); };
+  Konto.fran = function () { return lasLagrat(FRAN); };
+  // dit eleven ska skickas efter inloggningen (t.ex. köpsidan)
+  Konto.sparaTillbaka = function (hash) { lagra(TILLBAKA, hash); };
+  Konto.tillbaka = function () { var h = lasLagrat(TILLBAKA); lagra(TILLBAKA, null); return h; };
+  // Skapar en Stripe Checkout-session och skickar eleven dit. Svarar {fel} om något går snett (annars lämnar sidan).
+  var kopP = null;
+  Konto.kop = function () {
+    if (kopP) return kopP;
+    kopP = Konto.profil(true).then(function (p) {
+      lagra(FORE_KOP, (p && p.premium_expires_at) || '');   // för att tack-sidan ska se att slutdatumet flyttats
+      return Konto.api('create-checkout', {});
+    }).then(function (r) {
+      if (r.status === 200 && r.data.url) { location.href = r.data.url; return new Promise(function () {}); }
+      kopP = null;
+      return { fel: (r.data && r.data.fel) || 'okant' };
+    }, function () { kopP = null; return { fel: 'natverk' }; });
+    return kopP;
   };
 
   // Elevkod som skrevs in innan eleven loggade in löses in direkt efter inloggningen.

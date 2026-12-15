@@ -22,7 +22,7 @@ const PORT = +(process.env.PORT || 3000);
 
 http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://localhost');
-  const api = /^\/api\/([a-z-]+)$/.exec(url.pathname);
+  const api = /^\/api\/([a-z-]+(?:\/[a-z-]+)?)$/.exec(url.pathname);
   if (api) {
     const fil = path.join(ROT, 'api', api[1] + '.js');
     if (!fs.existsSync(fil)) { res.statusCode = 404; return res.end('{"fel":"okand-route"}'); }

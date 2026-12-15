@@ -309,3 +309,28 @@ a.card:hover{color:var(--ink)}
   .pl-wall-main .pl-actions .btn{width:100%}
 }
 @media (max-width:960px){.pl-wall{grid-template-columns:1fr}.pl-wall .pl-code{max-width:560px}}
+
+/* ---------- betalning: förhandsvisning, banderoll, tack-sidan ---------- */
+.pl-prev{position:relative;background:#FAFAF6;border:1px dashed var(--line2);border-radius:var(--r-md);padding:20px 20px 16px;display:flex;flex-direction:column;gap:12px;overflow:hidden;user-select:none;-webkit-user-select:none}
+.pl-prev-tag{align-self:flex-start;font-size:13px;font-weight:600;color:var(--muted)}
+.pl-prev-q{font-size:1.05rem;line-height:1.55}
+.pl-prev-fields{display:flex;flex-wrap:wrap;gap:12px}
+.pl-prev-field{display:inline-flex;align-items:center;gap:8px}
+.pl-prev-box{display:inline-block;width:110px;height:44px;border:1px solid var(--line2);border-radius:12px;background:#fff}
+.pl-prev-val{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.pl-prev-val li{display:flex;align-items:center;gap:12px;min-height:44px;padding:8px 14px;background:#fff;border:1px solid var(--line2);border-radius:12px}
+.pl-prev-val .k{flex:none;width:24px;font-weight:600;color:var(--muted)}
+.pl-prev-lock{font-size:14px;color:var(--muted);border-top:1px solid var(--line);padding-top:12px}
+
+.pl-renew-wrap{padding-top:24px;padding-bottom:0}
+#plugga-banner:not(:empty) + #plugga-root > section:first-child{padding-top:32px}
+.pl-renew{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px 24px;background:var(--blue-l);color:var(--blue-d);border-radius:var(--r-lg);padding:20px 24px}
+.pl-renew p{flex:1 1 360px;font-size:16px;line-height:1.55;color:var(--ink)}
+.pl-renew-act{display:flex;flex-direction:column;gap:4px;align-items:flex-start}
+.pl-renew-act .pl-code-msg{min-height:0}
+@media (max-width:600px){.pl-renew{padding:16px 20px}.pl-renew-act,.pl-renew-act .btn{width:100%}}
+
+#pl-tack{gap:12px}
+.pl-spin{width:28px;height:28px;border-radius:50%;border:3px solid var(--line2);border-top-color:var(--blue);animation:plspin .9s linear infinite}
+@keyframes plspin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.pl-spin{animation-duration:2.4s}}

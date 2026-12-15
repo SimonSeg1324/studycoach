@@ -90,6 +90,40 @@ try {
   ok('B ser inte inlösningarna', (() => { try { asUser(B, 'select count(*) from public.code_redemptions'); return false; } catch (e) { return true; } })());
   ok('B ser fortfarande inte koderna', (() => { try { asUser(B, 'select count(*) from public.student_codes'); return false; } catch (e) { return true; } })());
 
+  // ---- betalningar: grant_premium ----
+  psql(null, DB, path.join(__dirname, '..', 'supabase', 'migrations', '20261215120000_betalningar.sql'));
+  const C = '33333333-3333-3333-3333-333333333333', D = '44444444-4444-4444-4444-444444444444';
+  psql(`insert into auth.users (id, email) values ('${C}', 'c@exempel.se'), ('${D}', 'd@exempel.se')`);
+  const gp = (id, sess, kund) => JSON.parse(asServer(`select public.grant_premium('${id}', '${sess}', ${kund ? "'" + kund + "'" : 'null'}, 14900, 'sek', 3)`));
+  const manFran = (id, expr) => psql(`select (premium_expires_at between ${expr} - interval '1 minute' and ${expr} + interval '1 minute') from public.profiles where id = '${id}'`);
+  r = gp(C, 'cs_1', 'cus_C');
+  ok('ny betalning: ok', r.ok === true && r.dubblett === false, JSON.stringify(r));
+  ok('ny betalning: pass = nu + 3 mån', manFran(C, "now() + interval '3 months'") === 't');
+  ok('ny betalning: has_premium och kund-id', psql(`select has_premium::text || stripe_customer_id from public.profiles where id = '${C}'`) === 'truecus_C');
+  r = gp(C, 'cs_1', 'cus_C');
+  ok('samma session igen = dubblett', r.ok === true && r.dubblett === true, JSON.stringify(r));
+  ok('dubblett förlänger inte', manFran(C, "now() + interval '3 months'") === 't');
+  ok('ett kvitto sparat', psql(`select count(*) from public.payments where user_id = '${C}'`) === '1');
+  // påfyllning före utgång: gammalt slutdatum + 3 månader
+  psql(`update public.profiles set premium_expires_at = now() + interval '10 days', renewal_reminder_sent = true where id = '${C}'`);
+  r = gp(C, 'cs_2', null);
+  ok('påfyllning: gammalt slut + 3 mån', manFran(C, "now() + interval '10 days' + interval '3 months'") === 't', JSON.stringify(r));
+  ok('påfyllning nollställer påminnelse', psql(`select renewal_reminder_sent from public.profiles where id = '${C}'`) === 'f');
+  ok('kund-id behålls när nytt saknas', psql(`select stripe_customer_id from public.profiles where id = '${C}'`) === 'cus_C');
+  // utgånget pass räknas från nu
+  psql(`update public.profiles set has_premium = true, premium_expires_at = now() - interval '40 days' where id = '${D}'`);
+  gp(D, 'cs_3', 'cus_D');
+  ok('utgånget: nu + 3 mån', manFran(D, "now() + interval '3 months'") === 't');
+  r = JSON.parse(asServer(`select public.grant_premium('99999999-9999-9999-9999-999999999999', 'cs_4', null, 14900, 'sek', 3)`));
+  ok('okänd elev', r.ok === false && r.fel === 'profil-saknas', JSON.stringify(r));
+  ok('okänd elev: inget kvitto', psql(`select count(*) from public.payments where stripe_session_id = 'cs_4'`) === '0');
+  fails('elev anropar grant_premium direkt', `begin; set local role authenticated; select public.grant_premium('${C}', 'cs_x', null, 1, 'sek', 3); commit;`);
+  fails('anon anropar grant_premium direkt', `begin; set local role anon; select public.grant_premium('${C}', 'cs_x', null, 1, 'sek', 3); commit;`);
+  fails('elev läser payments', `begin; set local role authenticated; select count(*) from public.payments; commit;`);
+  fails('elev skriver payments', `begin; set local role authenticated; insert into public.payments values ('cs_y', '${C}', 1, 'sek', 3); commit;`);
+  psql(`delete from auth.users where id = '${C}'`);
+  ok('kvitto finns kvar när kontot raderas', psql(`select count(*) from public.payments where stripe_session_id = 'cs_1' and user_id is null`) === '1');
+
   // kontot raderas -> allt försvinner
   psql(`delete from auth.users where id = '${A}'`);
   ok('kaskad', psql(`select count(*) from public.user_progress where user_id = '${A}'`) === '0');
@@ -97,4 +131,4 @@ try {
   psql(`drop database ${DB}`, 'postgres');
 }
 if (errors) { console.log(errors + ' fel.'); process.exit(1); }
-console.log('Databastestet: allt OK (schema, RLS, record_progress, redeem_student_code).');
+console.log('Databastestet: allt OK (schema, RLS, record_progress, redeem_student_code, grant_premium).');

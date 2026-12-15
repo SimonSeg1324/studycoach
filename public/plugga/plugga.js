@@ -497,21 +497,51 @@
     return hit;
   }
 
+  // En låst uppgift visas som förhandsvisning: frågan och svarsrutorna, men rutorna går inte att använda och facit skickas aldrig hit.
+  function previewHtml(pv) {
+    if (!pv) return '';
+    var svar = pv.val
+      ? '<ul class="pl-prev-val">' + pv.val.map(function (v, i) { return '<li><span class="k">' + 'ABCDEF'[i] + '</span><span>' + tx(v) + '</span></li>'; }).join('') + '</ul>'
+      : '<div class="pl-prev-fields">' + (pv.svar || []).map(function (f) {
+        return '<span class="pl-prev-field">' + (f.etikett ? '<span>' + tx(f.etikett) + '</span>' : '') + '<span class="pl-prev-box"></span>' + (f.efter ? '<span>' + tx(f.efter) + '</span>' : '') + '</span>';
+      }).join('') + '</div>';
+    return '<div class="pl-prev" role="group" aria-label="Förhandsvisning av en uppgift i momentet"><span class="pl-prev-tag">Förhandsvisning</span>' +
+      '<p class="pl-prev-q">' + tx(pv.q) + '</p>' + svar +
+      '<p class="pl-prev-lock">Rättning, tips i flera steg och fullständig lösning låses upp med passet.</p></div>';
+  }
+  var PRIS_RAD = '149 kr, engångsbetalning. 3 månaders full tillgång, ingen prenumeration.';
+
   // inloggad = eleven är inloggad men saknar pass
   function paywall(wrap, inloggad) {
     var c = current, fri = freeMoment(c.k);
-    wrap.innerHTML = '<div class="pl-wall" role="region" aria-labelledby="pl-wall-h">' +
-      '<div class="pl-wall-main"><span class="pl-tag">Ingår i pluggpaketet</span>' +
-      '<h2 class="display" id="pl-wall-h">Uppgifterna i ' + esc(c.m.namn.toLowerCase()) + ' kräver ett pass.</h2>' +
-      '<p class="muted">' + (inloggad ? 'Du är inloggad men har inget aktivt pass.' : 'Teorin ovanför är fri att läsa.') + ' Med pluggpaketet får du:</p>' +
-      '<ul class="pl-paket-list">' + PAKET.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' +
-      '<div class="pl-actions">' + (inloggad ? '' : '<a class="btn btn-p btn-sm" href="#plugga/konto">Logga in eller skapa konto</a>') +
-      '<a class="btn btn-' + (inloggad ? 'p' : 'g') + ' btn-sm" href="' + PAKET_MAIL + '">Anmäl intresse för paketet</a></div>' +
-      '<p class="muted" style="font-size:14px">Köp öppnar snart. Gratis just nu: ' +
-      (fri ? '<a href="#plugga/' + c.k.id + '/' + fri.o.id + '/' + fri.m.id + '">' + esc(fri.m.namn) + '</a> och ' : '') +
-      '<a href="#plugga/nivatest/' + c.k.id + '">nivåtestet</a>.</p></div>' +
-      codeForm('pl-wall-code') + '</div>';
-    wireCode('pl-wall-code', function () { if (c === current) startTasks(); });
+    var pvP = fetch('/api/preview?kurs=' + encodeURIComponent(c.k.id) + '&omrade=' + encodeURIComponent(c.o.id) + '&moment=' + encodeURIComponent(c.m.id))
+      .then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; });
+    var betP = Konto ? Konto.betalning() : Promise.resolve(false);
+    wrap.innerHTML = '<div class="pl-task pl-loading" aria-busy="true"><span class="muted">Laddar …</span></div>';
+    Promise.all([pvP, betP]).then(function (r) {
+      if (c !== current) return;
+      var pv = r[0], bet = r[1];
+      wrap.innerHTML = '<div class="pl-wall" role="region" aria-labelledby="pl-wall-h">' +
+        '<div class="pl-wall-main"><span class="pl-tag">Ingår i pluggpaketet</span>' +
+        '<h2 class="display" id="pl-wall-h">Uppgifterna i ' + esc(c.m.namn.toLowerCase()) + ' kräver ett pass.</h2>' +
+        '<p class="muted">' + (inloggad ? 'Du är inloggad men har inget aktivt pass.' : 'Teorin ovanför är fri att läsa.') + ' Så här ser en uppgift ut:</p>' +
+        previewHtml(pv) +
+        '<p><b>Lås upp hela Studycoach för 149 kr.</b> Engångsbetalning, 3 månaders full tillgång, ingen prenumeration.</p>' +
+        '<ul class="pl-paket-list">' + PAKET.slice(0, 3).map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' +
+        '<div class="pl-actions">' + (bet
+          ? '<a class="btn btn-p" id="pl-wall-buy" href="' + (inloggad ? '#plugga/kop' : '#plugga/konto/ny') + '">' + (inloggad ? 'Lås upp för 149 kr' : 'Skapa konto och lås upp för 149 kr') + '</a>' +
+            (inloggad ? '' : '<a class="btn btn-g btn-sm" href="#plugga/konto">Logga in</a>')
+          : (inloggad ? '' : '<a class="btn btn-p btn-sm" href="#plugga/konto">Logga in eller skapa konto</a>') +
+            '<a class="btn btn-' + (inloggad ? 'p' : 'g') + ' btn-sm" href="' + PAKET_MAIL + '">Anmäl intresse för paketet</a>') + '</div>' +
+        (bet ? '' : '<p class="muted" style="font-size:14px">Köp öppnar snart.</p>') +
+        '<p class="muted" style="font-size:14px">Gratis just nu: ' +
+        (fri ? '<a href="#plugga/' + c.k.id + '/' + fri.o.id + '/' + fri.m.id + '">' + esc(fri.m.namn) + '</a> och ' : '') +
+        '<a href="#plugga/nivatest/' + c.k.id + '">nivåtestet</a>.</p></div>' +
+        codeForm('pl-wall-code') + '</div>';
+      var buy = document.getElementById('pl-wall-buy');
+      if (buy) buy.onclick = function () { if (Konto) { Konto.sparaFran(location.hash); if (!inloggad) Konto.sparaTillbaka('#plugga/kop'); } };
+      wireCode('pl-wall-code', function () { if (c === current) startTasks(); });
+    });
   }
 
   function setStreak() {
@@ -689,6 +719,8 @@
    * En uppgift från vart och ett av upp till 10 moment i kursen, spridda över områdena.
    * Ingen återkoppling under testet. Resultatsidan visar vad som satt och vad som behöver övas. */
   var DIAG_N = 10, diag = null;
+  var BET = false;   // är betalning påslagen? (hämtas direkt, sparas här så att sidor kan ritas utan hopp)
+  if (Konto) Konto.betalning().then(function (b) { BET = b; });
   var PAKET_MAIL = 'mailto:simon.segerstedt2@gmail.com?subject=' + encodeURIComponent('Intresse för pluggpaketet (149 kr)') +
     '&body=' + encodeURIComponent('Hej Simon! Jag vill gärna veta mer om pluggpaketet.');
 
@@ -789,10 +821,14 @@
       '</div>' +
       '<div class="pl-paket"><div class="pl-paket-main"><span class="display" style="font-size:34px;line-height:1.05">Lås upp hela pluggpaketet</span>' +
       '<ul class="pl-paket-list">' + PAKET.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' +
-      '<p class="muted" style="font-size:14px">Köp öppnar snart. Anmäl intresse så hör Simon av sig. Har du en elevkod från Simon löser du in den på <a href="#plugga/konto">ditt konto</a>.</p></div>' +
-      '<div class="pl-paket-btns"><a class="btn btn-p" href="' + PAKET_MAIL + '">Anmäl intresse</a><a class="btn btn-g" href="#intro">Boka gratis introlektion</a></div></div>' +
+      (BET ? '<p class="muted" style="font-size:14px">Har du en elevkod från Simon löser du in den på <a href="#plugga/konto">ditt konto</a>.</p></div>' +
+        '<div class="pl-paket-btns"><a class="btn btn-p" href="#plugga/kop" id="pl-diag-buy">Lås upp för 149 kr</a><a class="btn btn-g" href="#intro">Boka gratis introlektion</a></div></div>'
+      : '<p class="muted" style="font-size:14px">Köp öppnar snart. Anmäl intresse så hör Simon av sig. Har du en elevkod från Simon löser du in den på <a href="#plugga/konto">ditt konto</a>.</p></div>' +
+        '<div class="pl-paket-btns"><a class="btn btn-p" href="' + PAKET_MAIL + '">Anmäl intresse</a><a class="btn btn-g" href="#intro">Boka gratis introlektion</a></div></div>') +
       '<div class="pl-actions"><button type="button" class="btn btn-g btn-sm" id="pl-diag-again">Gör om testet med nya uppgifter</button><a class="btn btn-g btn-sm" href="#plugga/nivatest">Välj annan kurs</a></div>' +
       '</div></section>';
+    var dbuy = document.getElementById('pl-diag-buy');
+    if (dbuy && Konto) dbuy.onclick = function () { Konto.sparaFran(location.hash); };
     document.getElementById('pl-diag-again').onclick = function () { viewDiag(d.k); if (window.SC) window.SC.scrollTop(); };
     if (window.SC) window.SC.scrollTop();
   }
@@ -893,7 +929,7 @@
     if (!Konto) return;
     Konto.konfigurerad().then(function (ok) {
       if (!ok) return kontoShell('<div class="card pl-auth"><b>Inloggningen är inte igång ännu.</b><span class="muted">Nivåtestet och ett moment per kurs går att använda utan konto.</span><a class="btn btn-g btn-sm" href="#plugga/nivatest" style="align-self:flex-start">Gör nivåtestet</a></div>', 'Konto');
-      return Konto.session().then(function (sess) { if (sess && sub === 'nytt-losenord') kontoNyttLosen(); else if (sess) kontoInloggad(); else kontoLogin('in'); });
+      return Konto.session().then(function (sess) { if (sess && sub === 'nytt-losenord') kontoNyttLosen(); else if (sess) kontoInloggad(); else kontoLogin(sub === 'ny' ? 'ny' : 'in'); });
     });
   }
   function kontoShell(inner, h1, lead) {
@@ -971,18 +1007,21 @@
 
   function kontoInloggad() {
     var v = Konto.losInVantande(), kod = v && v.kod;
+    if (!v) { var tb = Konto.tillbaka(); if (tb) { location.hash = tb; return; } }   // t.ex. till köpsidan efter inloggningen
     var losKod = v ? v.p : Promise.resolve(null);
-    losKod.then(function (kr) { return Konto.profil(!!kr).then(function (p) { return { p: p, kr: kr }; }); }).then(function (x) {
-      var p = x.p || {}, pass = Konto.harPass(p), kr = x.kr;
-      var days = pass ? Math.max(0, Math.ceil((new Date(p.premium_expires_at) - Date.now()) / 864e5)) : 0;
+    losKod.then(function (kr) { return Konto.profil(!!kr).then(function (p) { return Konto.betalning().then(function (b) { return { p: p, kr: kr, bet: b }; }); }); }).then(function (x) {
+      var p = x.p || {}, pass = Konto.harPass(p), kr = x.kr, bet = x.bet;
+      var days = Konto.dagarKvar(p);
       kontoShell('<div class="pl-acct">' +
         '<div class="card pl-auth"><small class="muted">Inloggad som</small><b class="pl-email">' + esc(p.email || '') + '</b>' +
         '<div class="pl-pass ' + (pass ? 'on' : '') + '"><small class="muted">Pluggpaketet</small>' +
         (pass ? '<b>Aktivt till ' + esc(datum(p.premium_expires_at)) + '</b><small>' + days + (days === 1 ? ' dag' : ' dagar') + ' kvar' + (p.unlocked_via_code ? ' · upplåst med elevkod' : '') + '</small>'
           : '<b>Inget aktivt pass</b><small>Ett moment per kurs och nivåtestet är gratis.</small>') + '</div>' +
-        '<div class="pl-actions"><a class="btn btn-p btn-sm" href="#plugga/framsteg">Mina framsteg</a><button type="button" class="btn btn-g btn-sm" id="pl-logout">Logga ut</button></div></div>' +
+        '<div class="pl-actions"><a class="btn btn-p btn-sm" href="#plugga/framsteg">Mina framsteg</a>' +
+        (bet ? '<a class="btn btn-g btn-sm" href="#plugga/kop">' + (pass ? 'Fyll på 3 månader' : 'Lås upp för 149 kr') + '</a>' : '') +
+        '<button type="button" class="btn btn-g btn-sm" id="pl-logout">Logga ut</button></div></div>' +
         '<div class="card pl-auth">' + codeForm('pl-acct-code') +
-        (pass ? '' : '<p class="muted" style="font-size:14px">Ingen kod? Köp öppnar snart. <a href="' + PAKET_MAIL + '">Anmäl intresse för pluggpaketet</a>.</p>') + '</div>' +
+        (pass || bet ? '' : '<p class="muted" style="font-size:14px">Ingen kod? Köp öppnar snart. <a href="' + PAKET_MAIL + '">Anmäl intresse för pluggpaketet</a>.</p>') + '</div>' +
         '</div>', 'Mitt konto');
       wireCode('pl-acct-code', function () { Konto.profil(true).then(kontoInloggad); });
       if (kr) {
@@ -996,6 +1035,120 @@
       kontoShell('<div class="card pl-auth"><p class="pl-feedback bad" role="alert">Kontot gick inte att hämta just nu. Försök igen om en stund.</p><button type="button" class="btn btn-g btn-sm" id="pl-logout">Logga ut</button></div>', 'Mitt konto');
       document.getElementById('pl-logout').onclick = function () { Konto.loggaUt(); };
     });
+  }
+
+  /* ---------- köp: sidan där betalningen startas, och tack-sidan efter Stripe ---------- */
+  var KOP_FEL = {
+    'ej-konfigurerad': 'Köp är inte påslaget ännu. Försök igen senare.',
+    betalfel: 'Stripe svarade inte. Inget har dragits. Försök igen om en stund.',
+    'inte-inloggad': 'Du blev utloggad. Logga in igen och försök på nytt.',
+    natverk: 'Kunde inte nå servern. Kolla internetanslutningen och försök igen.'
+  };
+
+  function viewKop(sub) {
+    root.innerHTML = '<section><div class="wrap" style="min-height:60vh"></div></section>';
+    if (!Konto) return;
+    Promise.all([Konto.betalning(), Konto.session()]).then(function (r) {
+      var bet = r[0], sess = r[1];
+      if (!bet) return kontoShell('<div class="card pl-auth"><b>Köp öppnar snart.</b><span class="muted">Anmäl intresse så hör Simon av sig. Har du en elevkod löser du in den på ditt konto.</span>' +
+        '<div class="pl-actions"><a class="btn btn-p btn-sm" href="' + PAKET_MAIL + '">Anmäl intresse</a><a class="btn btn-g btn-sm" href="#plugga/konto">Mitt konto</a></div></div>', 'Lås upp Studycoach');
+      if (!sess) {
+        return kontoShell('<div class="card pl-auth"><b>Skapa ett konto först</b><span class="muted">Passet knyts till ditt konto, så att du kan logga in från vilken enhet som helst och inte tappar dina framsteg.</span>' +
+          '<div class="pl-actions"><a class="btn btn-p" href="#plugga/konto/ny" id="pl-kop-ny">Skapa konto</a><a class="btn btn-g" href="#plugga/konto" id="pl-kop-in">Logga in</a></div></div>', 'Lås upp Studycoach',
+          'Du betalar 149 kr en gång och får 3 månaders full tillgång. Ingen prenumeration.');
+      }
+      Konto.profil(true).then(function (p) {
+        var pass = Konto.harPass(p);
+        kontoShell((sub === 'avbruten' ? '<p class="pl-note-s" role="status">Betalningen avbröts. Ingenting har dragits från ditt kort.</p>' : '') +
+          '<div class="pl-paket"><div class="pl-paket-main"><span class="display" style="font-size:34px;line-height:1.05">' + (pass ? 'Fyll på med 3 månader' : 'Hela Studycoach i 3 månader') + '</span>' +
+          '<ul class="pl-paket-list">' + PAKET.slice(0, 3).map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' +
+          '<p class="muted" style="font-size:15px">' + (pass ? 'Ditt pass gäller till ' + esc(datum(p.premium_expires_at)) + '. De nya månaderna läggs på efter det, så du förlorar inga dagar. ' : '') +
+          'Du betalar säkert hos Stripe. ' + PRIS_RAD + '</p>' +
+          '<p class="pl-code-msg bad" id="pl-kop-fel" role="alert"></p></div>' +
+          '<div class="pl-paket-btns"><button type="button" class="btn btn-p" id="pl-kop-go">' + (pass ? 'Fyll på för 149 kr' : 'Betala 149 kr') + '</button></div></div>' +
+          '<p class="muted" style="font-size:15px">Har du en elevkod från Simon? Lös in den på <a href="#plugga/konto">ditt konto</a>.</p>',
+          pass ? 'Fyll på ditt pass' : 'Lås upp Studycoach');
+        var go = document.getElementById('pl-kop-go'), fel = document.getElementById('pl-kop-fel');
+        go.onclick = function () {
+          go.disabled = true; fel.textContent = ''; go.textContent = 'Skickar dig till Stripe …';
+          Konto.kop().then(function (x) {
+            go.disabled = false; go.textContent = pass ? 'Fyll på för 149 kr' : 'Betala 149 kr';
+            fel.textContent = KOP_FEL[x.fel] || 'Något gick fel. Försök igen om en stund.';
+          });
+        };
+      }, function () {
+        kontoShell('<div class="card pl-auth"><p class="pl-feedback bad" role="alert">Kontot gick inte att hämta just nu. Försök igen om en stund.</p></div>', 'Lås upp Studycoach');
+      });
+    });
+  }
+
+  // Efter betalningen: vänta tills webhooken har gett passet, utan att eleven behöver logga ut och in.
+  function viewTack() {
+    var tack = current.tack = {}, fore = Konto ? Konto.foreKop() : null;
+    root.innerHTML = '<section><div class="wrap" style="min-height:60vh"></div></section>';
+    if (!Konto) return;
+    Konto.session().then(function (sess) {
+      if (current.tack !== tack) return;
+      if (!sess) return kontoShell('<div class="card pl-auth"><b>Logga in för att se ditt pass</b><span class="muted">Har du precis betalat? Logga in, så ligger passet där.</span><a class="btn btn-p" href="#plugga/konto">Logga in</a></div>', 'Tack för ditt köp');
+      kontoShell('<div class="card pl-auth" id="pl-tack" aria-live="polite"></div>', 'Tack för ditt köp');
+      var box = document.getElementById('pl-tack'), start = Date.now();
+      function vantar() {
+        box.innerHTML = '<div class="pl-spin" aria-hidden="true"></div><b>Vi bekräftar din betalning …</b><span class="muted">Det tar oftast några sekunder. Du behöver inte logga ut eller ladda om.</span>';
+      }
+      function klart(p) {
+        Konto.glomForeKop();
+        var till = Konto.fran() || '#plugga';
+        Konto.sparaFran(null);
+        box.innerHTML = '<span class="pl-tag free" style="align-self:flex-start">Betalning mottagen</span><b style="font-size:20px">Hela Studycoach är upplåst.</b>' +
+          '<span class="muted">Ditt pass gäller till <b>' + esc(datum(p.premium_expires_at)) + '</b> (' + Konto.dagarKvar(p) + ' dagar). Ett kvitto skickas av Stripe till din e-post.</span>' +
+          '<div class="pl-actions"><a class="btn btn-p" href="' + esc(till) + '">Fortsätt plugga</a><a class="btn btn-g" href="#plugga/framsteg">Mina framsteg</a></div>';
+        syncAccountNav();
+      }
+      function seglare() {
+        box.innerHTML = '<b>Betalningen är på väg</b><span class="muted">Stripe har inte hunnit bekräfta ännu. Passet aktiveras automatiskt så fort det sker, och du förlorar ingenting. Kolla igen om en liten stund. Har det gått mer än en timme: skriv till Simon så ordnar han det.</span>' +
+          '<div class="pl-actions"><button type="button" class="btn btn-p btn-sm" id="pl-tack-igen">Kolla igen</button><a class="btn btn-g btn-sm" href="' + PAKET_MAIL.replace(/subject=[^&]*/, 'subject=' + encodeURIComponent('Betalning utan pass')) + '">Skriv till Simon</a></div>';
+        document.getElementById('pl-tack-igen').onclick = function () { start = Date.now(); vantar(); titta(); };
+      }
+      function titta() {
+        if (current.tack !== tack || !document.getElementById('pl-tack')) return;
+        Konto.profil(true).then(function (p) {
+          if (current.tack !== tack) return;
+          // klart när passet gäller och (om vi vet det) slutdatumet har flyttats sedan innan köpet
+          var ny = Konto.harPass(p) && (fore == null || fore === '' || new Date(p.premium_expires_at).getTime() > new Date(fore).getTime());
+          if (ny) return klart(p);
+          if (Date.now() - start > 40000) return seglare();
+          setTimeout(titta, 1500);
+        }, function () { if (current.tack === tack) { if (Date.now() - start > 40000) seglare(); else setTimeout(titta, 3000); } });
+      }
+      vantar(); titta();
+    });
+  }
+
+  /* ---------- banderoll: passet går snart ut ---------- */
+  var bannerTok = 0;
+  function visaBanner(rutt) {
+    var el = document.getElementById('plugga-banner'), tok = ++bannerTok;
+    if (!el) return;
+    el.innerHTML = '';
+    if (!Konto || ['kop', 'tack', 'konto', 'nivatest'].indexOf(rutt) !== -1) return;
+    Konto.session().then(function (sess) {
+      if (!sess || tok !== bannerTok) return;
+      return Promise.all([Konto.profil(), Konto.betalning()]).then(function (r) {
+        var p = r[0], dagar = Konto.dagarKvar(p);
+        if (tok !== bannerTok || !r[1] || !dagar || dagar > 14) return;
+        el.innerHTML = '<section class="pl-renew-wrap"><div class="wrap"><div class="pl-renew" role="region" aria-label="Ditt pass går snart ut">' +
+          '<p>Ditt 3-månaderspass går ut om <b>' + dagar + (dagar === 1 ? ' dag' : ' dagar') + '</b>. Vill du fortsätta plugga inför proven? Fyll på med 3 nya månader för 149 kr (engångsbetalning, ingen prenumeration).</p>' +
+          '<div class="pl-renew-act"><button type="button" class="btn btn-p btn-sm" id="pl-renew-go">Fyll på 3 månader – 149 kr</button><span class="pl-code-msg bad" id="pl-renew-fel" role="alert"></span></div></div></div></section>';
+        var go = document.getElementById('pl-renew-go');
+        go.onclick = function () {
+          go.disabled = true; go.textContent = 'Skickar dig till Stripe …';
+          Konto.kop().then(function (x) {
+            go.disabled = false; go.textContent = 'Fyll på 3 månader – 149 kr';
+            document.getElementById('pl-renew-fel').textContent = KOP_FEL[x.fel] || 'Något gick fel. Försök igen om en stund.';
+          });
+        };
+      });
+    }).catch(function () {});
   }
 
   // Menyn: "Logga in" eller "Mitt konto", och Mina framsteg när det finns något att visa
@@ -1024,6 +1177,7 @@
     if (!root) return;
     if (current.obs) current.obs.disconnect();
     current = {};
+    visaBanner(parts[0]);
     var title = 'Plugga matte';
     if (parts[0] === 'teori') {
       var tk = findCourse(parts[1]), to = findArea(tk, parts[2]);
@@ -1042,6 +1196,8 @@
     }
     if (parts[0] === 'framsteg') { viewProgress(); document.title = 'Mina framsteg | Studycoach'; return; }
     if (parts[0] === 'konto') { viewKonto(parts[1]); document.title = 'Konto | Studycoach'; return; }
+    if (parts[0] === 'kop') { viewKop(parts[1]); document.title = 'Lås upp Studycoach | Studycoach'; return; }
+    if (parts[0] === 'tack') { viewTack(); document.title = 'Tack för ditt köp | Studycoach'; return; }
     var k = findCourse(parts[0]), o = findArea(k, parts[1]), m = findMoment(o, parts[2]);
     if (m) { viewMoment(k, o, m); title = m.namn + ' – ' + k.namn; }
     else if (o) { viewArea(k, o); title = o.namn + ' – ' + k.namn; }
