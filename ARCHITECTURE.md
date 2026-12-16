@@ -116,7 +116,7 @@ moment kräver ett aktivt pass: `has_premium = true` och `premium_expires_at > n
 
 ## Begränsningar och nästa steg
 
-- Betalning kräver att Simon lägger in Stripe-, Resend- och Cron-variablerna (se CLAUDE.md) och kör migrationen `…betalningar.sql`. Utan `STRIPE_SECRET_KEY` visas "Köp öppnar snart" och intresseanmälan.
+- Betalning kräver att Simon lägger in Stripe-, Resend- och Cron-variablerna (se README.md, avsnittet Deployment) och kör migrationen `…betalningar.sql`. Utan `STRIPE_SECRET_KEY` visas "Köp öppnar snart" och intresseanmälan.
 - Resends gratisplan får utan egen verifierad domän bara mejla kontoägaren: påminnelsemejl till elever kräver en domän.
 - Cron på Hobby-planen körs en gång per dygn, någon gång under den timmen.
 - E/C/A finns för alla 97 moment (`lib/innehall/*-niva.js`). Läs exempel för hand när du lägger till nya: testerna kontrollerar bara facit mot sig självt.

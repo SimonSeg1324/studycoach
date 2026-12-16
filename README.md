@@ -167,7 +167,6 @@ The generator tests verify that an answer key agrees with the grader, not that t
 ## Further documentation
 
 - [`ARCHITECTURE.md`](ARCHITECTURE.md) – detailed design notes (in Swedish).
-- [`CLAUDE.md`](CLAUDE.md) – project conventions and API summary for AI-assisted development.
 
 ## License
 

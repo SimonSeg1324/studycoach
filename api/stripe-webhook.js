@@ -1,6 +1,7 @@
 // POST /api/stripe-webhook – Stripe talar om att en betalning gått igenom.
 // Kroppen måste läsas som rå text: signaturen (header "Stripe-Signature") räknas på exakt de byten.
 // Utan giltig signatur svarar vi 400 och gör ingenting, så ingen kan låtsas vara Stripe.
+// Hur råkroppen läses på Vercel (helpers, NODEJS_HELPERS=0) står i lib/http.js vid lasRaText.
 'use strict';
 const { skicka, lasRaText } = require('../lib/http');
 const { stripe, hanteraHandelse } = require('../lib/betalning');
@@ -26,4 +27,3 @@ async function handler(req, res) {
 }
 
 module.exports = handler;
-module.exports.config = { api: { bodyParser: false } };
