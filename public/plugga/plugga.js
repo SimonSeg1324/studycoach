@@ -1051,7 +1051,9 @@
               '<small class="muted">Önskad tid: ' + esc(r.preferred_time) + '</small></li>';
           }).join('') + '</ul><small class="muted">Simon hör av sig om exakta tider. Frågor? Svara på bekräftelsemejlet.</small>'
           : '<span class="muted">Du har inga betalda lektioner än.</span>') +
-          '<a class="btn btn-g btn-sm" href="#priser" style="align-self:flex-start">Boka lektioner</a></div>');
+          (rows.length
+            ? '<a class="btn btn-p btn-sm" href="https://calendar.app.google/rZuH5xMf2R5YRBeV6" target="_blank" rel="noopener" style="align-self:flex-start">Boka lektioner</a>'
+            : '<a class="btn btn-g btn-sm" href="#priser" style="align-self:flex-start">Boka lektioner</a>') + '</div>');
       }, function () {});
       if (kr) {
         var m = document.querySelector('#pl-acct-code .pl-code-msg');
