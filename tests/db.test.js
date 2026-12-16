@@ -169,6 +169,51 @@ try {
   psql(`delete from auth.users where id = '${E}'`);
   ok('konto raderat: bokningen finns kvar utan user_id', psql(`select count(*) from public.lesson_bookings where id = '${bE}' and user_id is null`) === '1');
 
+  // ---- granskningen 16 dec: hastighetsgräns, passets källa, återbetalning ----
+  psql(null, DB, path.join(__dirname, '..', 'supabase', 'migrations', '20261216120000_granskning.sql'));
+  const hit = k => asServer(`select public.rate_limit_hit('${k}', 600, 3)`);
+  ok('rate_limit_hit: tre tillåtna, fjärde nej', [hit('ip:a'), hit('ip:a'), hit('ip:a'), hit('ip:a')].join() === 't,t,t,f');
+  ok('rate_limit_hit: annan nyckel opåverkad', hit('ip:b') === 't');
+  fails('anon anropar rate_limit_hit', `begin; set local role anon; select public.rate_limit_hit('x', 60, 1); commit;`);
+  fails('elev anropar rate_limit_hit', `begin; set local role authenticated; select public.rate_limit_hit('x', 60, 1); commit;`);
+  fails('anon läser rate_limits', `begin; set local role anon; select count(*) from public.rate_limits; commit;`);
+  fails('anon anropar refund_premium', `begin; set local role anon; select public.refund_premium('pi_x'); commit;`);
+  fails('elev anropar grant_premium (ny signatur)', `begin; set local role authenticated; select public.grant_premium('${B}', 'cs_z', null, 1, 'sek', 3, 'pi_z'); commit;`);
+  const F = '66666666-6666-6666-6666-666666666666';
+  psql(`insert into auth.users (id, email) values ('${F}', 'f@exempel.se')`);
+  const kalla = () => psql(`select coalesce(premium_source, '-') from public.profiles where id = '${F}'`);
+  const slut = () => psql(`select extract(epoch from premium_expires_at)::bigint from public.profiles where id = '${F}'`);
+  asServer(`insert into public.student_codes (code, valid_months) values ('KORT-1', 1), ('LANG-6', 6)`);
+  JSON.parse(asServer(`select public.redeem_student_code('${F}', 'kort-1')`));
+  ok('elevkod: källa code', kalla() === 'code');
+  const gp2 = (sess, pi) => JSON.parse(asServer(`select public.grant_premium('${F}', '${sess}', null, 14900, 'sek', 3, ${pi ? "'" + pi + "'" : 'null'})`));
+  const fore = +slut();
+  ok('köp: ok', gp2('cs_f1', 'pi_f1').ok === true);
+  ok('köp: källa stripe', kalla() === 'stripe');
+  const efterKop = +slut();
+  ok('köp: +3 månader på slutdatumet', efterKop - fore > 88 * 86400 && efterKop - fore < 93 * 86400, [fore, efterKop]);
+  JSON.parse(asServer(`select public.redeem_student_code('${F}', 'LANG-6')`));
+  ok('längre elevkod: källa code', kalla() === 'code');
+  const efterKod = +slut();
+  let rr = JSON.parse(asServer(`select public.refund_premium('pi_f1')`));
+  ok('återbetalning: ok och 3 månader avdragna', rr.ok === true && rr.dubblett === false && efterKod - +slut() > 88 * 86400 && efterKod - +slut() < 93 * 86400, [rr, efterKod, slut()]);
+  ok('återbetalning: kvitto markerat', psql(`select refunded_at is not null from public.payments where payment_intent = 'pi_f1'`) === 't');
+  const efterRefund = slut();
+  rr = JSON.parse(asServer(`select public.refund_premium('pi_f1')`));
+  ok('återbetalning igen: dubblett, inget mer avdraget', rr.dubblett === true && slut() === efterRefund, rr);
+  ok('okänd återbetalning', JSON.parse(asServer(`select public.refund_premium('pi_finns_inte')`)).fel === 'okand-betalning');
+  const G = '77777777-7777-7777-7777-777777777777';
+  psql(`insert into auth.users (id, email) values ('${G}', 'g@exempel.se')`);
+  JSON.parse(asServer(`select public.grant_premium('${G}', 'cs_g1', null, 14900, 'sek', 3, 'pi_g1')`));
+  JSON.parse(asServer(`select public.refund_premium('pi_g1')`));
+  ok('enda passet återbetalt: inget aktivt pass', psql(`select has_premium from public.profiles where id = '${G}'`) === 'f');
+  fails('samma payment_intent två gånger', `insert into public.payments (stripe_session_id, user_id, amount, currency, months, payment_intent) values ('cs_dup', '${G}', 1, 'sek', 3, 'pi_g1')`);
+  // lektionsbokning kan bli återbetald
+  const bR = ny(null);
+  asServer(`update public.lesson_bookings set payment_status = 'paid', stripe_payment_intent = 'pi_l1' where id = '${bR}'`);
+  ok('bokning: paid -> refunded', asServer(`with u as (update public.lesson_bookings set payment_status = 'refunded', refunded_at = now() where stripe_payment_intent = 'pi_l1' and payment_status = 'paid' returning 1) select count(*) from u`) === '1');
+  fails('elev ändrar refunded', `begin; set local role authenticated; update public.lesson_bookings set payment_status = 'paid'; commit;`);
+
   // kontot raderas -> allt försvinner
   psql(`delete from auth.users where id = '${A}'`);
   ok('kaskad', psql(`select count(*) from public.user_progress where user_id = '${A}'`) === '0');
@@ -176,4 +221,4 @@ try {
   psql(`drop database ${DB}`, 'postgres');
 }
 if (errors) { console.log(errors + ' fel.'); process.exit(1); }
-console.log('Databastestet: allt OK (schema, RLS, record_progress, redeem_student_code, grant_premium, lesson_bookings, kodförsök).');
+console.log('Databastestet: allt OK (schema, RLS, record_progress, redeem_student_code, grant_premium, lesson_bookings, kodförsök, hastighetsgräns, passets källa, återbetalning).');

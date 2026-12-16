@@ -175,15 +175,23 @@ const dagarTill = iso => (Date.parse(iso) - Date.now()) / 864e5;
   r = await cron(null); ok('cron: 401 utan header', r.status === 401, r);
   r = await cron('Bearer fel'); ok('cron: 401 med fel hemlighet', r.status === 401, r);
   r = await cron('Bearer en-lang-slumpmassig-hemlighet-123'); ok('cron: 503 utan Resend-nyckel', r.status === 503 && r.data.fel === 'resend-saknas', r);
-  process.env.RESEND_API_KEY = 're_test'; process.env.RESEND_FROM = 'Studycoach <hej@exempel.se>';
+  process.env.RESEND_API_KEY = 're_test'; delete process.env.RESEND_FROM;
   const P = db()._profiler;
   const dagIn = d => new Date(Date.now() + d * 864e5).toISOString();
-  const mk = (id, email, utg, extra) => { P[id] = Object.assign({ id, email, has_premium: true, premium_expires_at: utg, renewal_reminder_sent: false, current_streak: 0 }, extra); };
+  const mk = (id, email, utg, extra) => { P[id] = Object.assign({ id, email, has_premium: true, premium_source: 'stripe', premium_expires_at: utg, renewal_reminder_sent: false, current_streak: 0 }, extra); };
   mk('nara', 'nara@exempel.se', dagIn(3)); mk('imorgon', 'imorgon@exempel.se', dagIn(0.5));
   mk('langt', 'langt@exempel.se', dagIn(30)); mk('redan', 'redan@exempel.se', dagIn(2), { renewal_reminder_sent: true });
   mk('utgangen2', 'ut@exempel.se', dagIn(-1)); mk('ejpremium', 'ej@exempel.se', dagIn(2), { has_premium: false });
   mk('misslyckas', 'misslyckas@exempel.se', dagIn(4));
+  mk('kodpass', 'kod@exempel.se', dagIn(3), { premium_source: 'code', unlocked_via_code: 'SIMON-TEST' });   // fick passet av Simon: ingen säljpåminnelse
   for (const id of ['elev-gratis', 'elev-premium', 'elev-utgangen']) P[id].renewal_reminder_sent = true;  // håll de andra testerna utanför
+  // utan RESEND_FROM: inga påminnelser, 503 och EN varning till Simon per dygn; flaggorna lämnas orörda
+  r = await cron('Bearer en-lang-slumpmassig-hemlighet-123');
+  ok('cron utan RESEND_FROM: 503 resend-from-saknas', r.status === 503 && r.data.fel === 'resend-from-saknas' && r.data.kandidater === 3, r);
+  ok('cron utan RESEND_FROM: bara en varning till Simon', mejl.length === 1 && mejl[0].body.to[0] === 'simon.segerstedt2@gmail.com' && /påminnelser skickas inte/.test(mejl[0].body.subject) && /^resend-from-saknas-\d{4}-\d{2}-\d{2}$/.test(mejl[0].o.headers['Idempotency-Key']), mejl.map(m => m.body.subject));
+  ok('cron utan RESEND_FROM: inga flaggor satta', !P.nara.renewal_reminder_sent && !P.imorgon.renewal_reminder_sent);
+  mejl.length = 0;
+  process.env.RESEND_FROM = 'Studycoach <hej@exempel.se>';
   resendStatus = 500;
   r = await cron('Bearer en-lang-slumpmassig-hemlighet-123');
   ok('cron: 200 och räknar rätt', r.status === 200 && r.data.kandidater === 3 && r.data.skickade === 2 && r.data.misslyckade === 1, r);
@@ -192,6 +200,7 @@ const dagarTill = iso => (Date.parse(iso) - Date.now()) / 864e5;
   ok('cron: flagga satt för skickade', P.nara.renewal_reminder_sent && P.imorgon.renewal_reminder_sent);
   ok('cron: flagga kvar för misslyckad (försöker igen i morgon)', !P.misslyckas.renewal_reminder_sent);
   ok('cron: ej berörda orörda', !P.langt.renewal_reminder_sent && !P.utgangen2.renewal_reminder_sent && !P.ejpremium.renewal_reminder_sent);
+  ok('cron: pass från elevkod får ingen "fyll på"-påminnelse', !P.kodpass.renewal_reminder_sent && !mejl.some(x => x.body.to[0] === 'kod@exempel.se'));
   const m = mejl.find(x => x.body.to[0] === 'nara@exempel.se');
   ok('mejl: avsändare, ämne, länk, belopp', m.body.from === 'Studycoach <hej@exempel.se>' && /går ut om 3 dagar/.test(m.body.subject) &&
     m.body.html.includes('https://studycoach-self.vercel.app/#plugga/kop') && m.body.text.includes('149 kr') && /ingen prenumeration/.test(m.body.text), m.body);
@@ -206,7 +215,41 @@ const dagarTill = iso => (Date.parse(iso) - Date.now()) / 864e5;
   // betalning efter påminnelse nollställer flaggan så att nästa pass kan få ny påminnelse
   await webhook(betald('nara'));
   ok('betalning nollställer flagga', P.nara.renewal_reminder_sent === false);
+
+  // betalning utan profil: Simon får en notis (en gång), Stripe får 200
+  mejl.length = 0;
+  r = await webhook(betald('raderat-konto', { payment_intent: 'pi_raderat', customer_details: { email: 'borta@exempel.se' } }));
+  ok('betalning utan profil: 200 + notis', r.status === 200 && r.data.ignorerad === 'profil-saknas' && r.data.notis === 'skickad', r);
+  ok('betalning utan profil: notisen till Simon med e-post och belopp', mejl.length === 1 && mejl[0].body.to[0] === 'simon.segerstedt2@gmail.com' && /betalning utan pass/.test(mejl[0].body.subject) &&
+    /borta@exempel\.se/.test(mejl[0].body.text) && /149 SEK/.test(mejl[0].body.text) && /^betalning-utan-pass-cs_test_/.test(mejl[0].o.headers['Idempotency-Key']), mejl[0] && mejl[0].body);
+  resendStatus = 500; const fore = mejl.length;
+  const orig2 = globalThis.fetch; globalThis.fetch = async () => ({ ok: false, status: 503, text: async () => 'nere', json: async () => ({}) });
+  r = await webhook(betald('raderat-konto2'));
+  ok('betalning utan profil + Resend nere: 500 så att Stripe försöker igen', r.status === 500, r);
+  globalThis.fetch = orig2; resendStatus = 200;
+
+  // återbetalning av ett pass: månaderna dras av, en gång
+  const ar = P.imorgon; const fore2 = ar.premium_expires_at;
+  r = await webhook(betald('imorgon', { payment_intent: 'pi_imorgon' }));
+  const efterKop = ar.premium_expires_at;
+  ok('köp sparar payment_intent', Object.values(db()._betalningar).some(b => b.payment_intent === 'pi_imorgon'));
+  const refund = (pi, extra) => webhook({ id: 'evt_re' + Math.random(), type: 'charge.refunded', data: { object: Object.assign({ id: 'ch_x', payment_intent: pi, refunded: true }, extra || {}) } });
+  r = await refund('pi_imorgon', { refunded: false });
+  ok('delåterbetalning av pass: oförändrat', r.status === 200 && ar.premium_expires_at === efterKop, r);
+  r = await refund('pi_imorgon');
+  ok('hel återbetalning: tillbaka till slutdatumet före köpet', r.status === 200 && r.data.typ === 'pass' && Math.abs(Date.parse(ar.premium_expires_at) - Date.parse(fore2)) < 2 * 864e5, [fore2, ar.premium_expires_at]);
+  const efterRefund = ar.premium_expires_at;
+  r = await refund('pi_imorgon');
+  ok('återbetalning två gånger drar bara av en gång', r.data.dubblett === true && ar.premium_expires_at === efterRefund, r);
+  P.ensam = { id: 'ensam', email: 'e@exempel.se', has_premium: false, premium_expires_at: null };
+  await webhook(betald('ensam', { payment_intent: 'pi_ensam' }));
+  await refund('pi_ensam');
+  ok('återbetalt enda pass: inget aktivt pass kvar', P.ensam.has_premium === false, P.ensam);
   globalThis.fetch = riktigFetch;
+
+  // /api/status: bara ja/nej, inga värden
+  r = await call('status', { method: 'GET' });
+  ok('status: visar inställningar utan hemligheter', r.status === 200 && r.data.mejl_till_kunder === true && r.data.webhook === true && !JSON.stringify(r.data).includes('re_test') && !JSON.stringify(r.data).includes('whsec'), r.data);
 
   // pass.js-regler som banderollen bygger på
   const { dagarKvar } = require('../lib/epost');

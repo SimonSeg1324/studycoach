@@ -765,9 +765,10 @@
         document.getElementById('pl-retry').onclick = function () { viewDiag(k); };
         return;
       }
+      mine.biljett = r.data.biljett;   // krypterat facit: bara servern kan läsa det
       mine.items = r.data.uppgifter.map(function (x) {
         var o = findById(k.omraden, x.omrade);
-        return { o: o, m: findById(o.moment, x.moment), t: x.uppgift, ok: false };
+        return { o: o, m: findById(o.moment, x.moment), t: x.uppgift, svar: null, ok: false };
       });
       diagQuestion();
     });
@@ -784,22 +785,49 @@
       '<div class="pl-actions"><button type="button" class="btn btn-p btn-sm" data-a="nasta"' + (t.val ? ' disabled' : '') + '>' + (last ? 'Se resultatet' : 'Nästa uppgift') + '</button>' +
       '<button type="button" class="btn btn-g btn-sm" data-a="skip">Hoppa över</button></div></div></div></section>';
     var card = document.getElementById('pl-diag-card'), fb = card.querySelector('.pl-feedback'), st = { sel: null, solved: false };
-    function advance(ok) {
-      it.ok = ok;
-      if (last) diagResult(); else { d.i++; diagQuestion(); if (window.SC) window.SC.scrollTop(); }
+    // Svaren rättas av servern när testet är klart; här sparas bara vad eleven svarade.
+    function advance(svar) {
+      it.svar = svar;
+      if (last) diagSubmit(); else { d.i++; diagQuestion(); if (window.SC) window.SC.scrollTop(); }
     }
     function next() {
-      var r = readAnswer(card, t, st.sel);
-      if (r.s === 'tom') { fb.className = 'pl-feedback'; fb.textContent = 'Fyll i ' + (r.flera ? 'alla rutor' : 'ditt svar') + ', eller välj Hoppa över.'; return; }
-      if (r.s === 'ogiltigt') { fb.className = 'pl-feedback bad'; fb.textContent = 'Det där kunde jag inte läsa som ett tal. Skriv t.ex. 12, −3, 0,5 eller 3/4.'; return; }
-      advance(r.ok);
+      if (t.val) { if (st.sel == null) { fb.className = 'pl-feedback'; fb.textContent = 'Välj ett alternativ, eller välj Hoppa över.'; return; } return advance(st.sel); }
+      var ins = card.querySelectorAll('.pl-field input');
+      var vals = Array.prototype.map.call(ins, function (x) { return x.value; });
+      if (vals.some(function (v) { return v.trim() === ''; })) { fb.className = 'pl-feedback'; fb.textContent = 'Fyll i ' + (ins.length > 1 ? 'alla rutor' : 'ditt svar') + ', eller välj Hoppa över.'; return; }
+      if (vals.some(function (v) { return isNaN(parse(v)); })) { fb.className = 'pl-feedback bad'; fb.textContent = 'Det där kunde jag inte läsa som ett tal. Skriv t.ex. 12, −3, 0,5 eller 3/4.'; return; }
+      advance(vals);
     }
     card.querySelector('[data-a="nasta"]').onclick = next;
-    card.querySelector('[data-a="skip"]').onclick = function () { advance(false); };
+    card.querySelector('[data-a="skip"]').onclick = function () { advance(null); };
     card.querySelectorAll('.pl-field input').forEach(function (inp) {
       inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); next(); } });
     });
     wireOptions(card, st, function () { card.querySelector('[data-a="nasta"]').disabled = false; });
+  }
+
+  // Skickar svaren till servern, som rättar dem och bara svarar rätt/fel per uppgift.
+  function diagSubmit() {
+    var d = diag;
+    root.innerHTML = '<section><div class="wrap pl-diag">' + crumbs([{ t: 'Plugga', href: '#plugga' }, { t: 'Nivåtest', href: '#plugga/nivatest' }, { t: d.k.namn }]) +
+      '<div class="pl-top"><span class="eyebrow">Nivåtest · ' + esc(d.k.namn) + '</span><h1 style="font-size:2.2rem">Rättar dina svar …</h1></div>' +
+      '<div class="pl-task pl-loading" aria-busy="true"><span class="muted">Det tar bara en sekund.</span></div></div></section>';
+    Konto.api('diagnostic', { biljett: d.biljett, svar: d.items.map(function (x) { return x.svar; }) }).then(function (r) {
+      if (diag !== d) return;
+      if (r.status === 200 && r.data.resultat && r.data.resultat.length === d.items.length) {
+        r.data.resultat.forEach(function (x, i) { d.items[i].ok = x.ratt === true; });
+        return diagResult();
+      }
+      var msg = r.status === 429 ? 'Du har rättat många test på kort tid. Vänta en stund och försök igen.'
+        : r.status === 410 ? 'Testet hann bli för gammalt. Gör om det med nya uppgifter.'
+        : 'Svaren gick inte att skicka. Kolla internetanslutningen och försök igen.';
+      root.querySelector('.pl-loading').outerHTML = '<div class="pl-task"><p class="pl-feedback bad" role="alert">' + msg + '</p>' +
+        '<div class="pl-actions">' + (r.status === 410 ? '' : '<button type="button" class="btn btn-p btn-sm" id="pl-retry">Försök igen</button>') +
+        '<button type="button" class="btn btn-g btn-sm" id="pl-new">Gör om testet</button></div></div>';
+      var retry = document.getElementById('pl-retry');
+      if (retry) retry.onclick = diagSubmit;
+      document.getElementById('pl-new').onclick = function () { viewDiag(d.k); };
+    });
   }
 
   function diagResult() {
