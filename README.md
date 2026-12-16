@@ -154,7 +154,7 @@ CI (`.github/workflows/test.yml`) runs the same command on every push and pull r
 
 | Suite | What it checks |
 |---|---|
-| `plugga.test.js` | Runs every generator 300 times: the key passes the grader, wrong answers fail, all TeX renders in KaTeX, tasks survive JSON, each level has at least four distinct question forms, diagnostic selection. |
+| `plugga.test.js` | Runs every generator 300 times: the key passes the grader, wrong answers fail, all TeX renders in KaTeX, tasks survive JSON, each level has at least four distinct question forms, diagnostic selection. Also checks what the student actually sees (`tests/notation.js`): no `1x`, `0x`, `x + -3`, `e^{1}`, repeated fractions, floats with a dot or half people, and an "Avrunda till …" task accepts exactly the correctly rounded value. The text clean-up itself lives in `Plugga.snygga` in `lib/motor.js`. |
 | `teori.test.js` | Theory renders and has balanced HTML. |
 | `api.test.js` | Every route and its 400/401/403/404 paths, free versus locked moments, code redemption, streaks, and the real Supabase calls. |
 | `betalning.test.js` | Checkout parameters, webhook with a genuine Stripe signature (bad signature, duplicates, unpaid, other product, database error), payment without a profile (owner notice), refunds, cron windows and flags, missing sender domain, `/api/status`. |
