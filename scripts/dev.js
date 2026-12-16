@@ -19,8 +19,11 @@ require('./bygg-katalog');
 const TYPER = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
   '.json': 'application/json', '.png': 'image/png', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.woff': 'font/woff', '.ttf': 'font/ttf', '.ico': 'image/x-icon' };
 const PORT = +(process.env.PORT || 3000);
+// samma säkerhetshuvuden som på Vercel (bl.a. Content-Security-Policy), så att fel syns redan lokalt
+const HUVUDEN = (require('../vercel.json').headers.find(h => h.source === '/(.*)') || { headers: [] }).headers;
 
 http.createServer(async (req, res) => {
+  HUVUDEN.forEach(h => res.setHeader(h.key, h.value));
   const url = new URL(req.url, 'http://localhost');
   const api = /^\/api\/([a-z-]+(?:\/[a-z-]+)?)$/.exec(url.pathname);
   if (api) {

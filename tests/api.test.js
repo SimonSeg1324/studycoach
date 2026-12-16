@@ -193,6 +193,14 @@ async function riktigKoppling() {
   // den riktiga Supabase-kopplingen: rätt anrop mot Auth och PostgREST (mot en låtsasserver lokalt)
   await riktigKoppling();
 
+  // elevkoder: utöver 5 felaktiga per konto finns en gräns per IP (10 per timme), så att nya konton inte kringgår spärren
+  const fdb = require('../lib/db').db();
+  Object.keys(fdb._takt).forEach(k => delete fdb._takt[k]); Object.keys(fdb._forsok).forEach(k => delete fdb._forsok[k]);
+  const koder = [];
+  for (const [t, n] of [[FREE, 4], [PREM, 4], [OLD, 2]]) for (let i = 0; i < n; i++) koder.push((await call('redeem-code', { body: { kod: 'GISSA-' + i }, token: t })).status);
+  r = await call('redeem-code', { body: { kod: 'GISSA-X' }, token: OLD });
+  ok('elevkod: 10 försök från samma IP över tre konton, det 11:e stoppas', koder.every(x => x === 400) && r.status === 429 && r.data.fel === 'for-manga-forsok', [koder, r]);
+
   // regler för streak och pass
   ok('streak: första dagen', pass.nyStreak(0, null, '2026-12-15') === 1);
   ok('streak: samma dag', pass.nyStreak(3, '2026-12-15', '2026-12-15') === 3);

@@ -25,7 +25,7 @@ function webhook(ev) {
   return kor('stripe-webhook', req);
 }
 const betaldLektion = (bokning, extra) => ({ id: 'evt_' + Math.random(), type: 'checkout.session.completed', data: { object: Object.assign({
-  id: bokning.stripe_session_id, payment_status: 'paid', amount_total: bokning.amount_sek * 100, currency: 'sek', client_reference_id: bokning.id,
+  id: bokning.stripe_session_id, payment_intent: 'pi_' + bokning.id, payment_status: 'paid', amount_total: bokning.amount_sek * 100, currency: 'sek', client_reference_id: bokning.id,
   metadata: { type: 'lesson', booking_id: bokning.id } }, extra || {}) } });
 const GILTIG = { paket: 'pack_6', namn: 'Anna Andersson', epost: 'Anna@Exempel.se ', telefon: '070-123 45 67', kurs: 'Matte 2c', plats: 'digitalt',
   tid: 'Tisdagar efter 16', meddelande: 'Prov <b>vecka 3</b>' };
@@ -92,7 +92,7 @@ const GILTIG = { paket: 'pack_6', namn: 'Anna Andersson', epost: 'Anna@Exempel.s
   r = await webhook(betaldLektion(gast));
   ok('webhook utan Resend: betald ändå', r.status === 200 && B[gast.id].payment_status === 'paid' && B[gast.id].paid_at, r);
   ok('webhook utan Resend: inga mejl', mejl.length === 0 && !B[gast.id].owner_email_sent);
-  process.env.RESEND_API_KEY = 're_test';
+  process.env.RESEND_API_KEY = 're_test'; process.env.RESEND_FROM = 'Studycoach <hej@exempel.se>';
   r = await webhook(betaldLektion(gast));
   ok('samma webhook igen: skickar mejlen som saknas', r.status === 200 && mejl.length === 2 && B[gast.id].owner_email_sent && B[gast.id].customer_email_sent, [r, mejl.length]);
   const notis = mejl.find(m => m.body.to[0] === 'simon.segerstedt2@gmail.com'), kund = mejl.find(m => m.body.to[0] === 'anna@exempel.se');
@@ -120,6 +120,45 @@ const GILTIG = { paket: 'pack_6', namn: 'Anna Andersson', epost: 'Anna@Exempel.s
   felTill = null;
   r = await webhook(betaldLektion(b3));
   ok('omförsök: bara kundmejlet skickas', r.status === 200 && mejl.length === fore + 3 && B[b3.id].customer_email_sent, [r, mejl.length - fore]);
+
+  ok('payment_intent sparas (behövs vid återbetalning)', B[gast.id].stripe_payment_intent === 'pi_' + gast.id, B[gast.id].stripe_payment_intent);
+
+  // ingen avsändardomän (RESEND_FROM saknas): kunden mejlas inte, Simons notis säger det överst
+  delete process.env.RESEND_FROM;
+  const b4 = await (async () => { await post(Object.assign({}, GILTIG, { epost: 'utan@exempel.se' })); return Object.values(B).find(x => x.customer_email === 'utan@exempel.se'); })();
+  const fore4 = mejl.length;
+  r = await webhook(betaldLektion(b4));
+  const notis4 = mejl.slice(fore4).find(m => m.body.to[0] === 'simon.segerstedt2@gmail.com');
+  ok('utan RESEND_FROM: 200, bara Simons notis', r.status === 200 && r.data.mejl === 'kund-ej-skickad' && mejl.length === fore4 + 1 && notis4, [r, mejl.length - fore4]);
+  ok('utan RESEND_FROM: notisen varnar att kunden inte fått bekräftelse', notis4 && /INTE fått någon bekräftelse/.test(notis4.body.text) && /INTE fått någon bekräftelse/.test(notis4.body.html), notis4 && notis4.body.text);
+  ok('utan RESEND_FROM: kundflaggan inte satt', !B[b4.id].customer_email_sent && B[b4.id].owner_email_sent);
+  const epostMod = require('../lib/epost');
+  let fel412 = null; try { await epostMod.skicka('kund@exempel.se', { amne: 'x', text: 'x', html: 'x' }); } catch (e) { fel412 = e; }
+  ok('utan RESEND_FROM: mejl till kund stoppas med 412', fel412 && fel412.status === 412 && fel412.kod === 'avsandare-saknas', fel412 && fel412.message);
+  process.env.RESEND_FROM = 'Studycoach <onboarding@resend.dev>';
+  ok('Resends testadress räknas inte som egen domän', epostMod.kanMejlaKunder() === false);
+  process.env.RESEND_FROM = 'Studycoach <hej@exempel.se>';
+
+  // återbetalning (hel) av en lektion: bokningen blir refunded och Simon får en notis, en gång
+  const aterbet = (pi, extra) => webhook({ id: 'evt_r' + Math.random(), type: 'charge.refunded', data: { object: Object.assign({ id: 'ch_1', payment_intent: pi, refunded: true }, extra || {}) } });
+  const fore5 = mejl.length;
+  r = await aterbet('pi_' + gast.id, { refunded: false });
+  ok('delåterbetalning: ingenting ändras', r.status === 200 && B[gast.id].payment_status === 'paid', r);
+  r = await aterbet('pi_' + gast.id);
+  ok('hel återbetalning: bokningen refunded', r.status === 200 && r.data.typ === 'lektion' && B[gast.id].payment_status === 'refunded' && B[gast.id].refunded_at, r);
+  ok('hel återbetalning: notis till Simon', mejl.length === fore5 + 1 && /återbetald/.test(mejl[fore5].body.subject), mejl.slice(fore5).map(m => m.body.subject));
+  r = await aterbet('pi_' + gast.id);
+  ok('återbetalning igen: ingen ny notis', r.status === 200 && r.data.dubblett && mejl.length === fore5 + 1, r);
+  r = await aterbet('pi_okand');
+  ok('okänd återbetalning ignoreras', r.status === 200 && r.data.ignorerad === 'okand-betalning', r);
+
+  // hastighetsgräns: högst 6 bokningar per IP och 10 minuter
+  db()._takt && Object.keys(db()._takt).forEach(k => delete db()._takt[k]);
+  const fran = ip => kor('create-lesson-checkout', { method: 'POST', url: '/api/create-lesson-checkout', headers: { host: 'studycoach-self.vercel.app', 'x-forwarded-for': ip + ', 10.0.0.1' }, body: GILTIG });
+  const svar = [];
+  for (let i = 0; i < 7; i++) svar.push((await fran('203.0.113.7')).status);
+  ok('bokning: 6 tillåtna, den 7:e får 429', svar.slice(0, 6).every(x => x === 200) && svar[6] === 429, svar);
+  ok('bokning: annan IP påverkas inte', (await fran('198.51.100.2')).status === 200);
 
   // andra fall
   r = await webhook(betaldLektion(Object.values(B).find(x => x.payment_status === 'pending'), { payment_status: 'unpaid' }));

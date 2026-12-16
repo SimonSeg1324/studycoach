@@ -8,6 +8,7 @@ const vm = require('vm');
 
 // Innehållet och uppgiftsmotorn körs på servern (lib/), rättningen (parse/check) i webbläsaren (public/plugga/plugga.js).
 const I = require('../lib/innehall');
+const { notationsfel, avrundningsfel } = require('./notation');
 const pub = path.join(__dirname, '..', 'public', 'plugga');
 const katex = require(path.join(pub, 'katex', 'katex.min.js'));
 const ctx = { window: {}, katex, console, Math, String, Number, JSON, localStorage: { getItem() { return null; }, setItem() {} } };
@@ -70,7 +71,8 @@ for (const k of P.kurser) {
         for (let r = 0; r < n; r++) {
           const where = where0 + (lbl ? ' ' + lbl : '') + ' #' + i;
           let t;
-          try { t = typeof u === 'function' ? u(P.H) : u; } catch (e) { fail(where, 'krasch: ' + e.message); continue; }
+          // samma väg som till eleven: mallen körs och texten snyggas till (P.snygga), men alternativen blandas inte
+          try { t = P.snygga(typeof u === 'function' ? u(P.H) : u); } catch (e) { fail(where, 'krasch: ' + e.message); continue; }
           tasks++;
           // uppgiften skickas som JSON från servern: inga funktioner får behövas i webbläsaren
           for (const key in t) if (typeof t[key] === 'function' && key !== 'kontroll') fail(where, 'fältet ' + key + ' är en funktion och försvinner i JSON');
@@ -98,6 +100,8 @@ for (const k of P.kurser) {
             const wrong = t.svar.map(f => asInput(f.v + 1 + Math.abs(f.v)));
             if (P.check(t, wrong).ok) fail(where, 'fel svar godkänns');
           }
+          // så som eleven ser det: inga "1x", "+ -3", "e^{1}", flyttal med punkt, halva personer eller avrundningar som godkänner flera svar
+          notationsfel(t).concat(avrundningsfel(t)).forEach(f => fail(where, f));
           // extra egen kontroll från uppgiften
           if (t.kontroll && !t.kontroll()) fail(where, 'egen kontroll misslyckades: ' + t.q);
           if (t.typ === 'felet') felet++;
@@ -121,6 +125,25 @@ for (const k of P.kurser) for (const o of k.omraden) for (const m of o.moment) i
   const first = new Set(m.niva[l].map(u => { const t = P.build(u); return t.q.replace(/\d+/g, '#'); }));
   if (first.size < 4) fail(k.id + '/' + m.id + ' ' + l, 'uppgiftstyperna liknar varandra för mycket (' + first.size + ' olika frågeformer av minst 4)');
 }
+// finputsningen av texten (lib/motor.js, Plugga.snygga): rätt omskrivningar, och inget som ändrar matematiken
+const snygg = (q, losning) => { const t = P.snygga({ q: q, losning: losning || '', tips: '', svar: [{ v: 1 }] }); return losning ? t.losning : t.q; };
+[
+  ['$7a - 1a$', '$7a - a$'], ['$1x + 10$', '$x + 10$'], ['$-1x = 1$', '$-x = 1$'], ['$e^{-1x}$', '$e^{-x}$'], ['$-1\\vec u$', '$-\\vec u$'],
+  ['$1(x + 6)$', '$(x + 6)$'], ['$3x + 3 = x + -1$', '$3x + 3 = x - 1$'], ['$y = Ce^{-6x} + -6$', '$y = Ce^{-6x} - 6$'], ['$f(x) = 2 - -3x$', '$f(x) = 2 + 3x$'],
+  ['$x - -\\frac{3}{x}$', '$x + \\frac{3}{x}$'], ['$F(x) = -\\frac{-3}{x} + C$', '$F(x) = \\frac{3}{x} + C$'], ['$N = 100e^{1}$', '$N = 100e$'],
+  ['$2x - 3 = x + 0$', '$2x - 3 = x$'], ['$3x^2 + 0x - 12$', '$3x^2 - 12$'],
+  // ska INTE ändras
+  ['$21x + 10x$', '$21x + 10x$'], ['$\\frac{1}{x}$', '$\\frac{1}{x}$'], ['$x_1x$', '$x_1x$'], ['$0{,}1x$', '$0{,}1x$'], ['$1 \\cdot b^2 + 0 \\cdot b + 2$', '$1 \\cdot b^2 + 0 \\cdot b + 2$'],
+  ['$\\text{1 liter}$', '$\\text{1 liter}$'], ['$x = -5$', '$x = -5$'], ['$(-3)$', '$(-3)$'], ['$e^{10}$', '$e^{10}$'], ['$x + 0{,}5$', '$x + 0{,}5$'], ['$10 - 0$', '$10$']
+].forEach(([in_, ut]) => { const fick = snygg(in_); if (fick !== ut) fail('snygga', JSON.stringify(in_) + ' gav ' + JSON.stringify(fick) + ', väntat ' + JSON.stringify(ut)); });
+[
+  ['$P = \\frac{5}{36} = \\frac{5}{36}$', '$P = \\frac{5}{36}$'],
+  ['$\\frac{4}{8} \\cdot \\frac{4}{7} + \\frac{4}{8} \\cdot \\frac{4}{7} = \\frac{4}{7}$', null], // 4/7 är svaret, inte en upprepning
+  ['$1 - \\frac{3}{6} = \\frac{3}{6}$', null], ['$x = -\\frac{-6}{2} = 3$', null], ['$8 - 0 = 8$', null]
+].forEach(([in_, ut]) => { ut = ut || in_; const fick = snygg('', in_); if (fick !== ut) fail('snygga lösning', JSON.stringify(in_) + ' gav ' + JSON.stringify(fick)); });
+// avrundning: "Avrunda till en decimal" godkänner bara det korrekt avrundade talet
+{ const t = P.snygga({ q: 'Beräkna. Avrunda till en decimal.', svar: [{ v: 153.938, tol: 0.15 }] });
+  if (!P.check(t, ['153,9']).ok || P.check(t, ['154,0']).ok || P.check(t, ['153,8']).ok) fail('avrundning', 'en decimal godkänner fel värden (tol ' + t.svar[0].tol + ')'); }
 // tolkning av inmatning
 const pc = [['3', 3], ['-2,5', -2.5], ['−7/4', -1.75], ['x = 3', 3], ['x1=4', 4], ['0.5', 0.5], [' 12 ', 12], ['3/4', 0.75], ['25%', 25]];
 pc.forEach(([s, v]) => { if (Math.abs(P.parse(s) - v) > 1e-12) fail('parse', s + ' gav ' + P.parse(s)); });

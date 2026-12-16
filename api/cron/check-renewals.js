@@ -5,7 +5,8 @@
 const crypto = require('crypto');
 const { skicka } = require('../../lib/http');
 const { db } = require('../../lib/db');
-const { paminnelseMejl, skicka: skickaMejl } = require('../../lib/epost');
+const epost = require('../../lib/epost');
+const { paminnelseMejl, skicka: skickaMejl } = epost;
 const { siteUrl } = require('../../lib/site');
 
 const FONSTER_DAGAR = 7;
@@ -32,6 +33,20 @@ module.exports = async (req, res) => {
   const nu = new Date();
   let kandidater;
   try { kandidater = await d.paminnelseKandidater(nu, FONSTER_DAGAR); } catch (e) { console.error('check-renewals', e); return skicka(res, 502, { fel: 'databasfel' }); }
+
+  // Utan verifierad avsändardomän går påminnelserna inte fram. Säg det till Simon (högst ett mejl per dygn) i
+  // stället för att tyst misslyckas, och låt flaggorna vara så att påminnelserna skickas när domänen finns.
+  if (!epost.kanMejlaKunder()) {
+    console.error('check-renewals: ' + epost.AVSANDARE_SAKNAS + ' ' + kandidater.length + ' påminnelser väntar.');
+    if (kandidater.length) {
+      try {
+        await skickaMejl(epost.agarAdress(), epost.agarNotis('påminnelser skickas inte', [['Väntande påminnelser', String(kandidater.length)], ['Orsak', epost.AVSANDARE_SAKNAS]],
+          'Elever vars pass går ut snart får ingen påminnelse, eftersom avsändardomänen saknas i Resend. Verifiera en domän i Resend och lägg in RESEND_FROM i Vercel.'),
+          'resend-from-saknas-' + nu.toISOString().slice(0, 10));
+      } catch (e) { console.error('check-renewals: varningen till Simon misslyckades:', e && e.message); }
+    }
+    return skicka(res, 503, { fel: 'resend-from-saknas', kandidater: kandidater.length });
+  }
 
   const lank = siteUrl(req) + '/#plugga/kop';
   let skickade = 0, misslyckade = 0;

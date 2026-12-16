@@ -10,7 +10,7 @@
   "scripts": {
     "build": "node scripts/bygg-katalog.js",
     "dev": "node scripts/dev.js",
-    "test": "node tests/plugga.test.js && node tests/teori.test.js && node tests/api.test.js && node tests/betalning.test.js && node tests/lektioner.test.js && node tests/konto.test.js && node tests/db.test.js"
+    "test": "node tests/plugga.test.js && node tests/teori.test.js && node tests/api.test.js && node tests/betalning.test.js && node tests/vercel-webhook.test.js && node tests/nivatest.test.js && node tests/lektioner.test.js && node tests/konto.test.js && node tests/db.test.js"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.120.0",

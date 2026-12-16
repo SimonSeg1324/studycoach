@@ -8,6 +8,7 @@ const { db } = require('../lib/db');
 const { stripe } = require('../lib/betalning');
 const lek = require('../lib/lektioner');
 const { siteUrl } = require('../lib/site');
+const takt = require('../lib/takt');
 
 module.exports = async (req, res) => {
   if (req.method !== 'POST') { res.setHeader('Allow', 'POST'); return skicka(res, 405, { fel: 'bara-post' }); }
@@ -15,6 +16,9 @@ module.exports = async (req, res) => {
   if (!d || !s) return skicka(res, 503, { fel: 'ej-konfigurerad' });
   const k = lek.kontrollera(await lasKropp(req));
   if (!k.ok) return skicka(res, 400, { fel: k.fel, falt: k.falt });
+  // högst några bokningar per IP och 10 minuter, så att ingen kan fylla databasen och Stripe med påhittade bokningar
+  const [max, sek] = takt.GRANSER.bokning;
+  if (!(await takt.tillat(req, 'bokning', max, sek))) return skicka(res, 429, { fel: 'for-manga-forsok' });
   let rad;
   try {
     let userId = null;

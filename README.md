@@ -53,7 +53,7 @@ A generator draws random parameters and returns a task object with the question 
 
 ### Diagnostic placement test
 
-`GET /api/diagnostic` builds a test of up to 10 tasks, one per moment, spread across a course's areas and mixing E and C difficulty. It is free and needs no login, so a visitor can find their level before deciding to buy. One introductory moment per course (`lib/gratis.js`) is also free. Theory is always free to read.
+`GET /api/diagnostic` builds a test of up to 10 tasks, one per moment, spread across a course's areas and mixing E and C difficulty. It is free and needs no login, so a visitor can find their level before deciding to buy. The browser never receives answers, hints or solutions: the key travels in an AES-256-GCM encrypted ticket, `POST /api/diagnostic` grades on the server (same parser as the browser) and returns only right/wrong per task, with a per-IP rate limit stored in Postgres. One introductory moment per course (`lib/gratis.js`) is also free. Theory is always free to read.
 
 ### Rendering with KaTeX
 
@@ -133,10 +133,16 @@ Set these in Vercel (Production). Never commit real values.
 | `RESEND_API_KEY`, `RESEND_FROM` | Email (a verified domain is needed for customer email) |
 | `CRON_SECRET` | Authorises the cron route |
 | `SITE_URL`, `LEKTION_PRISER`, `LEKTION_NOTIS_MEJL` | Optional overrides |
+| `NIVATEST_SECRET` | Optional. Key for the encrypted answer ticket of the placement test (defaults to a key derived from `SUPABASE_SERVICE_ROLE_KEY`) |
+| `NODEJS_HELPERS=0` | Optional. The webhook reads the raw body correctly with or without Vercel's Node helpers (see `lib/http.js`); setting this turns the helpers off for all functions |
+
+After every change in Vercel, open `/api/status`. It shows each setting as true/false (never the values), and `allt_klart` is true when payments, webhook, customer email and cron are all configured with a live Stripe key.
 
 ### Database setup
 
-Run the files in `supabase/migrations/` in order in the Supabase SQL editor: `grund`, `betalningar`, `lektioner`, `kodforsok`. Then add a Stripe webhook endpoint at `/api/stripe-webhook` for `checkout.session.completed` and `checkout.session.async_payment_succeeded`.
+Run the files in `supabase/migrations/` in order in the Supabase SQL editor: `grund`, `betalningar`, `lektioner`, `kodforsok`, `granskning`. Then add a Stripe webhook endpoint at `/api/stripe-webhook` for `checkout.session.completed`, `checkout.session.async_payment_succeeded` and `charge.refunded`, and send a test event from the Stripe Dashboard to check that it answers 200.
+
+GitHub Pages: the repository root holds only a small `index.html`/`404.html` that forwards the old address (simonseg1324.github.io/studycoach, including `#` links) to the Vercel site, so links in CVs keep working after the merge.
 
 ## Testing
 
@@ -148,11 +154,13 @@ CI (`.github/workflows/test.yml`) runs the same command on every push and pull r
 
 | Suite | What it checks |
 |---|---|
-| `plugga.test.js` | Runs every generator 300 times: the key passes the grader, wrong answers fail, all TeX renders in KaTeX, tasks survive JSON, each level has at least four distinct question forms, diagnostic selection. |
+| `plugga.test.js` | Runs every generator 300 times: the key passes the grader, wrong answers fail, all TeX renders in KaTeX, tasks survive JSON, each level has at least four distinct question forms, diagnostic selection. Also checks what the student actually sees (`tests/notation.js`): no `1x`, `0x`, `x + -3`, `e^{1}`, repeated fractions, floats with a dot or half people, and an "Avrunda till …" task accepts exactly the correctly rounded value. The text clean-up itself lives in `Plugga.snygga` in `lib/motor.js`. |
 | `teori.test.js` | Theory renders and has balanced HTML. |
 | `api.test.js` | Every route and its 400/401/403/404 paths, free versus locked moments, code redemption, streaks, and the real Supabase calls. |
-| `betalning.test.js` | Checkout parameters, webhook with a genuine Stripe signature (bad signature, duplicates, unpaid, other product, database error), cron windows and flags. |
-| `lektioner.test.js` | Form rules, prices, guest and signed-in checkout, lesson webhook and email failures. |
+| `betalning.test.js` | Checkout parameters, webhook with a genuine Stripe signature (bad signature, duplicates, unpaid, other product, database error), payment without a profile (owner notice), refunds, cron windows and flags, missing sender domain, `/api/status`. |
+| `vercel-webhook.test.js` | The webhook behind a copy of Vercel's Node helpers (which pre-parse the body), and without them. |
+| `nivatest.test.js` | The placement test never sends answers/hints/solutions, server grading equals browser grading, tampered or expired tickets, rate limit. |
+| `lektioner.test.js` | Form rules, prices, guest and signed-in checkout, lesson webhook and email failures, missing sender domain, refunds, booking rate limit. |
 | `konto.test.js` | Detection of an already registered email at sign-up. |
 | `db.test.js` | The migrations against real Postgres: RLS, streaks, code redemption, `grant_premium`, cascading deletes. Runs when `PGHOST` is set. |
 
@@ -167,7 +175,6 @@ The generator tests verify that an answer key agrees with the grader, not that t
 ## Further documentation
 
 - [`ARCHITECTURE.md`](ARCHITECTURE.md) – detailed design notes (in Swedish).
-- [`CLAUDE.md`](CLAUDE.md) – project conventions and API summary for AI-assisted development.
 
 ## License
 
