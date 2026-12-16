@@ -2,7 +2,7 @@
 
 Studycoach is a freemium study platform for Swedish upper-secondary and lower-secondary mathematics, from year 7 to Matematik 5, with paid private tutoring on top. Students read theory and practise on **procedurally generated tasks that are graded instantly**, at three difficulty levels that mirror the Swedish grading scale (E, C and A).
 
-- **Staging deployment (this branch):** https://studycoach-self.vercel.app
+- **Live site (this branch, Vercel):** https://studycoachsimon.se (also reachable at https://studycoach-self.vercel.app)
 - **Original static site (`main`):** https://simonseg1324.github.io/studycoach/
 - **Scope:** 8 courses, 97 moments, 97 theory sections. Every moment has E, C and A generators.
 
