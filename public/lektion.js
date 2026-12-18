@@ -7,6 +7,9 @@
   'use strict';
 
   var Lektion = window.Lektion = {};
+  // Lektionsförsäljningen kan stängas av i lib/installningar.js (byggs till public/installningar.js).
+  // Avstängt ritas varken priskort eller formulär; tack-sidan finns kvar för betalningar som redan är på väg.
+  function lektionerPa() { return window.LEKTIONER_PA === true; }
   var LP = window.Lektionspaket || { minuter: 60, paket: [] };
   var SID = 'studycoach-lektion-session', FORM = 'studycoach-lektion-formular';
   var root = null, tackTok = 0;
@@ -33,7 +36,7 @@
   /* ---------- paketkorten på Priser ---------- */
   function ritaPriser() {
     var g = document.getElementById('lektion-paket');
-    if (!g || g.getAttribute('data-ritad')) return;
+    if (!g || g.getAttribute('data-ritad') || !lektionerPa()) return;
     var billigast = LP.paket.reduce(function (m, p) { return Math.min(m, perLektion(p)); }, Infinity), max = LP.paket.reduce(function (m, p) { return Math.max(m, perLektion(p)); }, 0);
     g.insertAdjacentHTML('beforeend', LP.paket.map(function (p) {
       var basta = p.antal > 1 && perLektion(p) === billigast && billigast < max;
@@ -170,7 +173,7 @@
     var box = document.getElementById('lk-tack'), start = Date.now();
     if (!sid) {
       box.innerHTML = '<b>Vi hittar ingen pågående betalning i den här webbläsaren.</b><span class="muted">Har du betalat får du en bekräftelse och jag hör av mig inom 24 timmar. Frågor? Mejla <a href="mailto:simon.segerstedt2@gmail.com">simon.segerstedt2@gmail.com</a>.</span>' +
-        '<a class="btn btn-g btn-sm" href="#priser" style="align-self:flex-start">Till priserna</a>';
+        '<a class="btn btn-g btn-sm" href="#priser" data-lektion style="align-self:flex-start">Till priserna</a>';
       return;
     }
     box.innerHTML = '<div class="pl-spin" aria-hidden="true"></div><b>Vi bekräftar din betalning …</b><span class="muted">Det tar oftast några sekunder.</span>';
@@ -205,6 +208,7 @@
     if (!root) return;
     tackTok++;
     if (parts[0] === 'tack') return viewTack();
+    if (!lektionerPa()) { root.innerHTML = ''; return; }
     viewForm(parts[0], parts[1] === 'avbruten');
   };
 
