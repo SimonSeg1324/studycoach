@@ -8,9 +8,12 @@ const { db } = require('../lib/db');
 const { stripe } = require('../lib/betalning');
 const lek = require('../lib/lektioner');
 const { siteUrl } = require('../lib/site');
+const installningar = require('../lib/installningar');
 
 module.exports = async (req, res) => {
   if (req.method !== 'POST') { res.setHeader('Allow', 'POST'); return skicka(res, 405, { fel: 'bara-post' }); }
+  // Lektionsförsäljningen är avstängd (lib/installningar.js): ingen bokning sparas och ingen Stripe-session skapas.
+  if (installningar.LEKTIONER_PA !== true) return skicka(res, 403, { fel: 'lektioner-av' });
   const d = db(), s = stripe();
   if (!d || !s) return skicka(res, 503, { fel: 'ej-konfigurerad' });
   const k = lek.kontrollera(await lasKropp(req));

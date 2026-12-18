@@ -84,7 +84,7 @@ Design decisions:
   - `study_pass` calls `grant_premium()`: three months, added to the later of now and the current expiry, idempotent per Stripe session.
   - `lesson` marks the booking paid with a conditional `pending → paid` update, then sends two emails, each guarded by its own flag so retries never duplicate them.
 - Failures return a 5xx so Stripe retries.
-- **Private lessons:** `POST /api/create-lesson-checkout` accepts guests as well as signed-in users, validates the form, takes the price from `lib/lektionspaket.json` (never from the client), stores a pending booking and starts Checkout. Packages: 1, 6 and 10 lessons. `GET /api/lesson-status` lets the thank-you page poll until the booking is paid, without exposing personal data.
+- **Private lessons:** `POST /api/create-lesson-checkout` accepts guests as well as signed-in users, validates the form, takes the price from `lib/lektionspaket.json` (never from the client), stores a pending booking and starts Checkout. Packages: 1, 6 and 10 lessons. `GET /api/lesson-status` lets the thank-you page poll until the booking is paid, without exposing personal data. Lesson sales can be switched off with one flag, `LEKTIONER_PA` in `lib/installningar.js`: the API then refuses new lesson checkouts (403) and the build hides every lesson section on the site, while the study tool, the level test and the study pass keep working.
 
 ### Transactional email and scheduled reminders
 

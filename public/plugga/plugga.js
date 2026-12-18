@@ -17,6 +17,8 @@
   'use strict';
 
   var Plugga = window.Plugga = { kurser: (window.PluggaKatalog || {}).kurser || [], H: {} };
+  // Lektionsrutorna (introlektion, genomgång, Mina lektioner) visas bara när lektionerna är på i lib/installningar.js.
+  function lektionerPa() { return window.LEKTIONER_PA === true; }
 
   /* ---------- små hjälpfunktioner ---------- */
   var H = Plugga.H;
@@ -293,7 +295,7 @@
       k.omraden.filter(function (oo) { return oo !== o; }).map(function (oo) {
         return '<li><a href="#plugga/teori/' + k.id + '/' + oo.id + '"><span>' + esc(oo.namn) + '</span></a></li>';
       }).join('') + '</ul></div>' +
-      '<div class="pl-help"><span>Vill du gå igenom ' + esc(o.namn.toLowerCase()) + ' med någon? Första lektionen är gratis.</span> <a href="#intro">Läs om introlektionen</a></div>' +
+      (lektionerPa() ? '<div class="pl-help"><span>Vill du gå igenom ' + esc(o.namn.toLowerCase()) + ' med någon? Första lektionen är gratis.</span> <a href="#intro">Läs om introlektionen</a></div>' : '') +
       '</aside></div></div></section>';
     root.innerHTML = html;
     if (mId) {
@@ -333,7 +335,7 @@
         return '<li><a class="' + (mm === m ? 'on' : '') + '" href="#plugga/' + k.id + '/' + o.id + '/' + mm.id + '"><span>' + esc(mm.namn) + '</span>' + (isDone(k, o, mm) ? '<span class="pl-check" aria-label="klar">✓</span>' : '') + '</a></li>';
       }).join('') + '</ul></div>' +
       '<a class="pl-side-link" href="#plugga/teori/' + k.id + '/' + o.id + '/' + m.id + '">Läs all teori om ' + esc(o.namn.toLowerCase()) + ' →</a>' +
-      '<div class="pl-help"><span>Vill du gå igenom ' + esc(m.namn.toLowerCase()) + ' med någon? Första lektionen är gratis.</span> <a href="#intro">Läs om introlektionen</a></div>' +
+      (lektionerPa() ? '<div class="pl-help"><span>Vill du gå igenom ' + esc(m.namn.toLowerCase()) + ' med någon? Första lektionen är gratis.</span> <a href="#intro">Läs om introlektionen</a></div>' : '') +
       '</aside></div></div></section>';
     root.innerHTML = html;
     if (current.obs) current.obs.disconnect();
@@ -677,7 +679,7 @@
         if (t.val) { var b = q('.pl-opt[data-i="' + t.ratt + '"]'); if (b) b.classList.add('ok'); }
         finish();
         // Fastnat: tre eller fler lösningar i rad utan eget rätt svar emellan
-        if (current.stuck >= STUCK) {
+        if (current.stuck >= STUCK && lektionerPa()) {
           q('[data-x="fastnat"]').innerHTML = '<div class="pl-stuck"><div><b>Verkar ' + esc(current.m.namn.toLowerCase()) + ' klurigt?</b>' +
             '<p>Boka en gratis 30-minuters genomgång med Simon så knäcker vi det tillsammans.</p></div>' +
             '<a class="btn btn-p btn-sm" href="#boka">Boka genomgången</a></div>';
@@ -813,6 +815,7 @@
     var msg = right.length === n ? 'Du klarade alla delar. Det är dags för uppgifter på A-nivå.' :
       right.length >= n * 0.7 ? 'Du har bra koll. Fokusera på delarna nedan så sitter resten.' :
       right.length >= n * 0.4 ? 'Du har en bra grund. Det finns några delar att öva extra på.' : 'Här finns mycket att vinna. Börja med delarna nedan, ett moment i taget.';
+    var introKnapp = lektionerPa() ? '<a class="btn btn-g" href="#intro">Boka gratis introlektion</a>' : '';
     root.innerHTML = '<section><div class="wrap pl-diag" style="display:flex;flex-direction:column;gap:28px">' +
       crumbs([{ t: 'Plugga', href: '#plugga' }, { t: 'Nivåtest', href: '#plugga/nivatest' }, { t: d.k.namn }]) +
       '<div class="pl-top"><span class="eyebrow">Resultat · ' + esc(d.k.namn) + '</span><h1 style="font-size:2.8rem">' + right.length + ' av ' + n + ' rätt</h1><p class="lead" style="max-width:620px">' + msg + '</p></div>' +
@@ -823,9 +826,9 @@
       '<div class="pl-paket"><div class="pl-paket-main"><span class="display" style="font-size:34px;line-height:1.05">Lås upp hela pluggpaketet</span>' +
       '<ul class="pl-paket-list">' + PAKET.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' +
       (BET ? '<p class="muted" style="font-size:14px">Har du en elevkod från Simon löser du in den på <a href="#plugga/konto">ditt konto</a>.</p></div>' +
-        '<div class="pl-paket-btns"><a class="btn btn-p" href="#plugga/kop" id="pl-diag-buy">Lås upp för 149 kr</a><a class="btn btn-g" href="#intro">Boka gratis introlektion</a></div></div>'
+        '<div class="pl-paket-btns"><a class="btn btn-p" href="#plugga/kop" id="pl-diag-buy">Lås upp för 149 kr</a>' + introKnapp + '</div></div>'
       : '<p class="muted" style="font-size:14px">Köp öppnar snart. Anmäl intresse så hör Simon av sig. Har du en elevkod från Simon löser du in den på <a href="#plugga/konto">ditt konto</a>.</p></div>' +
-        '<div class="pl-paket-btns"><a class="btn btn-p" href="' + PAKET_MAIL + '">Anmäl intresse</a><a class="btn btn-g" href="#intro">Boka gratis introlektion</a></div></div>') +
+        '<div class="pl-paket-btns"><a class="btn btn-p" href="' + PAKET_MAIL + '">Anmäl intresse</a>' + introKnapp + '</div></div>') +
       '<div class="pl-actions"><button type="button" class="btn btn-g btn-sm" id="pl-diag-again">Gör om testet med nya uppgifter</button><a class="btn btn-g btn-sm" href="#plugga/nivatest">Välj annan kurs</a></div>' +
       '</div></section>';
     var dbuy = document.getElementById('pl-diag-buy');
@@ -1041,9 +1044,10 @@
         '</div>', 'Mitt konto');
       wireCode('pl-acct-code', function () { Konto.profil(true).then(kontoInloggad); });
       // Mina lektioner: betalda privatlektioner (bokade inloggad)
+      // Avstängt visas kortet bara för den som redan har betalat, och utan bokningsknapp.
       Konto.lektioner().then(function (rows) {
         var acct = document.querySelector('.pl-acct');
-        if (!acct) return;
+        if (!acct || (!lektionerPa() && !rows.length)) return;
         acct.insertAdjacentHTML('beforeend', '<div class="card pl-auth"><b>Mina lektioner</b>' + (rows.length
           ? '<ul class="lk-mina">' + rows.map(function (r) {
             return '<li><b>' + r.lessons_total + (r.lessons_total === 1 ? ' lektion' : ' lektioner') + ' · ' + r.amount_sek + ' kr</b>' +
@@ -1051,7 +1055,7 @@
               '<small class="muted">Önskad tid: ' + esc(r.preferred_time) + '</small></li>';
           }).join('') + '</ul><small class="muted">Simon hör av sig om exakta tider. Frågor? Svara på bekräftelsemejlet.</small>'
           : '<span class="muted">Du har inga betalda lektioner än.</span>') +
-          (rows.length
+          (!lektionerPa() ? '' : rows.length
             ? '<a class="btn btn-p btn-sm" href="https://calendar.app.google/rZuH5xMf2R5YRBeV6" target="_blank" rel="noopener" style="align-self:flex-start">Boka lektioner</a>'
             : '<a class="btn btn-g btn-sm" href="#priser" style="align-self:flex-start">Boka lektioner</a>') + '</div>');
       }, function () {});

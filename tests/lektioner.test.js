@@ -9,6 +9,8 @@ const Stripe = require('stripe');
 const { db, nollstallFake } = require('../lib/db');
 const bet = require('../lib/betalning');
 const lek = require('../lib/lektioner');
+const installningar = require('../lib/installningar');
+installningar.LEKTIONER_PA = true;   // testet gäller lektionerna påslagna; avstängt läge testas för sig nedan
 const route = n => require('../api/' + n);
 
 let errors = 0;
@@ -53,6 +55,12 @@ const GILTIG = { paket: 'pack_6', namn: 'Anna Andersson', epost: 'Anna@Exempel.s
   process.env.STRIPE_SECRET_KEY = 'sk_test_x'; process.env.STRIPE_WEBHOOK_SECRET = HEMLIG;
   let stripeFel = false;
   bet.settStripe({ checkout: { sessions: { async create(p) { if (stripeFel) throw new Error('nere'); anrop.push(p); return { id: 'cs_test_lektion' + anrop.length, url: 'https://checkout.stripe.com/x' + anrop.length }; } } }, webhooks: Stripe.webhooks });
+  // avstängt i lib/installningar.js: inget sparas och Stripe anropas inte
+  installningar.LEKTIONER_PA = false;
+  r = await post(GILTIG);
+  ok('avstängt: 403', r.status === 403 && r.data.fel === 'lektioner-av', r);
+  ok('avstängt: ingen bokning, ingen Stripe', Object.keys(db()._bokningar).length === 0 && anrop.length === 0);
+  installningar.LEKTIONER_PA = true;
   r = await kor('create-lesson-checkout', { method: 'GET', url: '/', headers: {} }); ok('bara POST', r.status === 405);
   r = await post(Object.assign({}, GILTIG, { telefon: 'x' })); ok('400 med fältnamn', r.status === 400 && r.data.falt === 'telefon', r);
   r = await post(GILTIG);

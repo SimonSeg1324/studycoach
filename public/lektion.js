@@ -7,6 +7,9 @@
   'use strict';
 
   var Lektion = window.Lektion = {};
+  // Lektionsförsäljningen kan stängas av i lib/installningar.js (byggs till public/installningar.js).
+  // Avstängt ritas varken priskort eller formulär; tack-sidan finns kvar för betalningar som redan är på väg.
+  Lektion.pa = function () { return window.LEKTIONER_PA === true; };
   var LP = window.Lektionspaket || { minuter: 60, paket: [] };
   var SID = 'studycoach-lektion-session', FORM = 'studycoach-lektion-formular';
   var root = null, tackTok = 0;
@@ -33,7 +36,7 @@
   /* ---------- paketkorten på Priser ---------- */
   function ritaPriser() {
     var g = document.getElementById('lektion-paket');
-    if (!g || g.getAttribute('data-ritad')) return;
+    if (!g || g.getAttribute('data-ritad') || !Lektion.pa()) return;
     var billigast = LP.paket.reduce(function (m, p) { return Math.min(m, perLektion(p)); }, Infinity), max = LP.paket.reduce(function (m, p) { return Math.max(m, perLektion(p)); }, 0);
     g.insertAdjacentHTML('beforeend', LP.paket.map(function (p) {
       var basta = p.antal > 1 && perLektion(p) === billigast && billigast < max;
@@ -205,6 +208,7 @@
     if (!root) return;
     tackTok++;
     if (parts[0] === 'tack') return viewTack();
+    if (!Lektion.pa()) { root.innerHTML = ''; return; }
     viewForm(parts[0], parts[1] === 'avbruten');
   };
 
