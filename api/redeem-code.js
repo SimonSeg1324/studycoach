@@ -6,9 +6,12 @@
 const { skicka, lasKropp } = require('../lib/http');
 const { inloggad } = require('../lib/auth');
 const { db } = require('../lib/db');
+const { gratislage } = require('../lib/installningar');
 
 module.exports = async (req, res) => {
   if (req.method !== 'POST') { res.setHeader('Allow', 'POST'); return skicka(res, 405, { fel: 'bara-post' }); }
+  // I gratisläget skulle koden bara förbrukas och börja räknas ner utan att ge något. Den sparas till senare.
+  if (gratislage()) return skicka(res, 403, { ok: false, fel: 'inte-tillgangligt' });
   const b = await lasKropp(req);
   const kod = b && typeof b.kod === 'string' ? b.kod.trim() : '';
   if (kod.length < 4 || kod.length > 40) return skicka(res, 400, { ok: false, fel: 'ogiltig' });

@@ -211,7 +211,7 @@
 
   // Simons pluggtips: visas överst när man väljer kurs
   var TIPS = [
-    { t: 'Börja med ett gammalt prov eller ett diagnostiskt test', d: 'Det bästa sättet att börja plugga inför ett prov är att göra ett gammalt prov eller ett diagnostiskt test. Då ser du vad du behöver träna mest på i stället för att gissa.', link: 'Gör det gratis nivåtestet', href: '#plugga/nivatest' },
+    { t: 'Börja med ett gammalt prov eller ett diagnostiskt test', d: 'Det bästa sättet att börja plugga inför ett prov är att göra ett gammalt prov eller ett diagnostiskt test. Då ser du vad du behöver träna mest på i stället för att gissa.', link: 'Gör nivåtestet', href: '#plugga/nivatest' },
     { t: 'Kort och fokuserat slår långt', d: 'En timme med full fokus och mobilen i ett annat rum ger ofta mer än fyra timmar med den bredvid dig.' },
     { t: 'Förstå varför, inte bara hur', d: 'Försök verkligen förstå teorin bakom. Den som förstår en formel behöver inte plugga in den rakt upp och ner.' },
     { t: 'Se matten som ett pussel', d: 'Tänk på en uppgift som ett korsord eller ett pussel. Det är lite roligt att hitta vägen fram.' },
@@ -294,7 +294,7 @@
           : '<span class="pl-meta"><span class="pl-tag' + (s.done === s.total ? ' done' : '') + '">' + s.done + '/' + s.total + ' klara</span>' + bar(s) + '</span></a>');
     });
     html += '</div>';
-    if (!teori) html += '<p style="font-size:15px">Osäker på var du ska börja? <a href="#plugga/nivatest/' + k.id + '">Gör det gratis nivåtestet för ' + esc(k.namn) + '</a>.</p>';
+    if (!teori) html += '<p style="font-size:15px">Osäker på var du ska börja? <a href="#plugga/nivatest/' + k.id + '">Gör nivåtestet för ' + esc(k.namn) + '</a>.</p>';
     var np = !teori && NP.filter(function (n) { return n.id === k.id; })[0];
     if (np) html += '<p style="font-size:15px">Inför provet: <a href="' + np.href + '" target="_blank" rel="noopener">gamla nationella prov för ' + esc(np.t) + ' ↗</a></p>';
     html += '</div></section>';
@@ -1323,7 +1323,7 @@
     }
     if (parts[0] === 'nivatest') {
       var dk = findCourse(parts[1]);
-      if (dk) { viewDiag(dk); title = 'Nivåtest – ' + dk.namn; } else { viewDiagStart(); title = 'Gratis nivåtest'; }
+      if (dk) { viewDiag(dk); title = 'Nivåtest – ' + dk.namn; } else { viewDiagStart(); title = 'Nivåtest i matte'; }
       document.title = title + ' | Studycoach';
       return;
     }

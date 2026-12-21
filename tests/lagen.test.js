@@ -117,7 +117,7 @@ const LEKTION = { paket: 'single', namn: 'Test Testsson', epost: 'test@exempel.s
       ok(typ + ': ' + f + ' orört', db()._profiler[id][f] === profilerFore[id][f], db()._profiler[id]);
   }
   ok('framsteg kräver fortfarande inloggning', (await call('record-progress', { body: LAST })).status === 401 && (await call('record-progress', { body: LAST, token: 'skräp' })).status === 401);
-  ok('elevkod kräver fortfarande inloggning', (await call('redeem-code', { body: { kod: 'SIMON-TEST' } })).status === 401);
+  ok('elevkoder förbrukas inte i gratisläget', (await call('redeem-code', { body: { kod: 'SIMON-TEST' }, token: tok('elev-ny') })).status === 403 && db()._koder['SIMON-TEST'].used_count === 0 && db()._inlosta.size === 0);
   ok('äldre framsteg finns kvar', db()._framsteg['elev-kod|ak9|algebra/monster|E'] === 7);
   // utan databas (t.ex. fel i Supabase-variablerna) går det fortfarande att plugga
   lage(Object.assign({}, A, { VERCEL: '1' })); delete process.env.SUPABASE_SERVICE_ROLE_KEY;
