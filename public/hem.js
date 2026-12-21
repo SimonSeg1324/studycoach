@@ -41,6 +41,7 @@
     t.setAttribute('text-anchor', hoger ? 'start' : 'end');
     x.setAttribute('aria-valuetext', 'Toppen är ' + String(v).replace('.', ',') + ' cm från vänstra hörnet. Arean är 12 cm².');
   }
+  if (window.Labb) window.Labb.scrollaForbi(x);
   x.addEventListener('input', function () {
     rita();
     id('tri-ut').textContent = '6 · 4 / 2 = 12 cm². Fortfarande hälften av rektangeln.';

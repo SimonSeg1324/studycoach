@@ -64,6 +64,12 @@ for (const typ of Object.keys(L.LABB)) {
     ok(`${typ}: start för ${r.id} finns på reglaget`, v >= r.min && v <= r.max && nara(Math.round((v - r.min) / r.steg), (v - r.min) / r.steg));
   }
   for (const v of l.val || []) ok(`${typ}: startvalet ${v.id} finns`, v.alt.some(a => a[0] === l.start[v.id]));
+  // varje handtag som går att dra i måste finnas i figuren, annars kraschar sidan
+  let figur = '';
+  const ram = { delar: {}, svg: (vb, inre) => { figur = inre; return { classList: { add() {} } }; } };
+  const F = l.skapa(ram);
+  ok(`${typ}: handtagen finns i figuren`, Object.keys(F.dra || {}).sort().join() === (figur.match(/data-h="[a-z]+"/g) || []).map(x => x.slice(8, -1)).sort().join());
+  if (F.rader) ok(`${typ}: värdena går att visa`, F.rader(l.start).every(x => x[0] && x[1] && !/NaN|undefined/.test(x[1])));
   ok(`${typ}: frågor med svar`, l.prova.length >= 3 && l.prova.every(p => p[0] && p[1]));
 }
 

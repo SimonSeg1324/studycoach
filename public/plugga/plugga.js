@@ -79,7 +79,7 @@
     rader.split('\\\\').forEach(function (rad, i) {
       if (!rad.trim()) return;
       var d = rad.split('&&'), m = d[0].split('&='), text = (d[1] || '').trim(), st = 'style="--r:' + (i + 1) + ';--i:' + i + '"';
-      html += '<div class="steg-rad" ' + st + '>' + (m.length > 1 ? '<span class="v">' + k(m[0]) + '</span><span class="h">' + k('{}=' + m[1]) + '</span>' : '<span class="hel">' + k('\\displaystyle ' + m[0].replace(/&/g, '')) + '</span>') + '</div>';
+      html += '<div class="steg-rad" ' + st + '>' + (m.length > 1 ? '<span class="v">' + (m[0].trim() ? k(m[0]) : '') + '</span><span class="h">' + k('\\displaystyle {}=' + m[1]) + '</span>' : '<span class="hel">' + k('\\displaystyle ' + m[0].replace(/&/g, '')) + '</span>') + '</div>';
       if (text) html += '<div class="steg-pil" ' + st + '>' + STEGPIL + '<span>' + text.split(/(\\text\{[^}]*\})/).map(function (t) { var x = /^\\text\{([^}]*)\}$/.exec(t); return x ? x[1] : t.trim() ? k(t) : ''; }).join('') + '</span></div>';
     });
     return '<div class="steg-l">' + html + '</div>';

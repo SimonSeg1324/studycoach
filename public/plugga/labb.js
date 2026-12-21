@@ -43,6 +43,7 @@
     kon: { namn: 'x/2', f: function (x) { return x / 2; }, max: 4, r: 2, vol: function (b) { return b * b * b / 12; } },
     par: { namn: 'x²/4', f: function (x) { return x * x / 4; }, max: 3, r: 2.25, vol: function (b) { return Math.pow(b, 5) / 80; } }
   };
+  function voltal(v) { return '≈ ' + sv(v, v > 0 && v < 0.1 ? 4 : 2); }
   // n cylindrar med radien i varje skivas högra kant, delat med π
   function skivor(kr, b, n) {
     var s = 0, dx = b / n;
@@ -55,7 +56,7 @@
   function satt(el, o) { for (var k in o) el.setAttribute(k, o[k]); }
   function vis(el, pa) { el.style.display = pa ? '' : 'none'; }
   function handtag(namn, farg) {
-    // den osynliga cirkeln gör handtaget minst 44 px brett även på mobil
+    // den osynliga cirkeln är träffytan; matt() i starta gör den minst 44 px på skärmen
     return '<g class="lab-hand ' + farg + '" data-h="' + namn + '"><circle class="traff" r="35"/><circle class="ring" r="15"/><circle class="prick" r="8"/></g>';
   }
   function axlar(id, x0, x1, y0, y1, topp) {
@@ -102,6 +103,12 @@
         '<path class="lab-tri" data-d="tri"/><text class="lab-et" data-d="ett" text-anchor="middle"></text><text class="lab-kt" data-d="kt"></text>' +
         '<path class="lab-pil bla" data-d="pil"/>' + handtag('m', 'bla') + handtag('k', 'gul'));
       var D = ram.delar;
+      // x = 2 om punkten syns där, annars där linjen lämnar grafen, eller x = −2 om det blir för nära y-axeln
+      function handX(k, m) {
+        if (Math.abs(m + 2 * k) <= 6) return 2;
+        var kant = ((k > 0 ? 6 : -6) - m) / k;
+        return kant >= 1 ? kant : -2;
+      }
       return {
         rita: function (s, j) {
           var k = s.k, m = s.m, X = ax.X, Y = ax.Y;
@@ -112,14 +119,14 @@
           D.tri.setAttribute('d', tri ? 'M' + X(0) + ' ' + Y(m) + 'H' + X(1) + 'V' + Y(m + k) : '');
           D.ett.textContent = tri ? '1' : ''; satt(D.ett, { x: X(0.5), y: Y(m) + (k > 0 ? 22 : -10) });
           D.kt.textContent = tri ? sv(k) : ''; satt(D.kt, { x: X(1) + 10, y: Y(m + k / 2) + (k > 0 ? 16 : 0) });
-          ram.flytta('m', X(0), Y(m)); ram.flytta('k', X(2), Y(m + 2 * k), Math.abs(m + 2 * k) <= 6);
+          ram.flytta('m', X(0), Y(m)); var hx = handX(k, m); ram.flytta('k', X(hx), Y(m + hx * k));
           // pilen från m i ekvationen till punkten på y-axeln
           var mx = 178; try { mx = D.tm.getStartPositionOfChar(0).x + 8; } catch (e) {}
-          D.pil.setAttribute('d', pil(mx, 52, mx - 6, (52 + Y(m)) / 2 + 20, X(0) - 18, Y(m) - 6));
+          D.pil.setAttribute('d', pil(mx, 52, X(-2.8), Y(m) - 36, X(0) - (m && m % 2 === 0 ? 40 : 18), Y(m) - 7));
           svg.setAttribute('aria-label', 'Graf av linjen ' + ekvation(k, m) + '. Den skär y-axeln i ' + punkt(0, m) + ' och har lutningen ' + sv(k) + '.');
         },
         rader: function (s) { return [['Linjen', ekvation(s.k, s.m)], ['Skär y-axeln i', punkt(0, s.m)], ['Ett steg åt höger', s.k === 0 ? 'y ändras inte' : sv(Math.abs(s.k)) + (s.k > 0 ? ' uppåt' : ' nedåt')]]; },
-        dra: { m: function (x, y) { return { m: ax.tillY(y) }; }, k: function (x, y, s) { return { k: (ax.tillY(y) - s.m) / 2 }; } }
+        dra: { m: function (x, y) { return { m: ax.tillY(y) }; }, k: function (x, y, s) { var v = ax.tillX(x); return { k: (ax.tillY(y) - s.m) / (v < 0 ? Math.min(-1, v) : Math.max(1, v)) }; } }
       };
     }
   };
@@ -135,8 +142,8 @@
       ['Kan du hitta två olika sätt att få svaret −2?', 'Det finns många. Till exempel −5 + 3, 1 − 3 och −4 − (−2).']
     ],
     skapa: function (ram) {
-      var W = 640, Y0 = 176, sx = (W - 64) / 24;
-      function X(v) { return 32 + (v + 12) * sx; }
+      var smal = window.innerWidth <= 640, W = smal ? 400 : 640, M = smal ? 24 : 32, Y0 = 176, sx = (W - 2 * M) / 24;
+      function X(v) { return M + (v + 12) * sx; }
       var h = '', i;
       for (i = -12; i <= 12; i++) h += '<path class="' + (i ? 'lab-streck' : 'lab-streck noll') + '" d="M' + X(i) + ' ' + (Y0 - (i % 2 ? 6 : 11)) + 'v' + (i % 2 ? 12 : 22) + '"/>' + (i % 4 === 0 ? '<text class="lab-tal" x="' + X(i) + '" y="' + (Y0 + 50) + '" text-anchor="middle">' + sv(i) + '</text>' : '');
       var svg = ram.svg('0 48 ' + W + ' 192', '<path class="g-axel" d="M8 ' + Y0 + 'H' + (W - 10) + '"/><path class="g-pil" d="M' + (W - 4) + ' ' + Y0 + 'l-12-6v12z"/>' + h +
@@ -146,10 +153,11 @@
       return {
         rita: function (s, j) {
           var r = summa(s.a, s.b, s.op), n = Math.abs(s.b), jr = summa(j.a, j.b, j.op), x0 = X(s.a), x1 = X(r), mitt = (x0 + x1) / 2;
-          var hojd = 60 + n * 8, d = r > s.a ? 1 : -1;
-          D.pil.setAttribute('d', n ? pil(x0 + d * 4, Y0 - 20, mitt, Y0 - 20 - hojd, x1 - d * 2, Y0 - 20) : '');
+          var hojd = 36 + n * 12, d = r > s.a ? 1 : -1, halva = 100;
+          D.pil.setAttribute('d', n ? pil(x0, Y0 - 20, mitt, Y0 - 20 - hojd, x1, Y0 - 20) : '');
           D.pt.textContent = n ? n + ' steg åt ' + (d > 0 ? 'höger' : 'vänster') : 'Inga steg';
-          satt(D.pt, { x: klamp(mitt, 110, W - 110), y: Y0 - 34 - hojd / 2 });
+          try { halva = D.pt.getComputedTextLength() / 2 + 4; } catch (e) {}
+          satt(D.pt, { x: klamp(mitt, halva, W - halva), y: Y0 - 34 - hojd / 2 });
           ram.flytta('a', x0, Y0); ram.flytta('b', x1, Y0);
           satt(D.spok, { cx: X(jr), cy: Y0 }); vis(D.spok, jr !== r);
           svg.setAttribute('aria-label', 'Tallinje från −12 till 12. Du startar på ' + sv(s.a) + (n ? ', går ' + D.pt.textContent : '') + ' och hamnar på ' + sv(r) + '.');
@@ -165,8 +173,9 @@
             : 'Att ' + ord + ' ett positivt tal betyder att du går åt ' + (s.op === '+' ? 'höger' : 'vänster') + '.';
         },
         visaTal: { b: function (s) { return par(s.b); } },
+        marke: 'Den streckade ringen visar ',
         jmf: function (j) { return rakning(j.a, j.b, j.op)[0] + ' = ' + sv(summa(j.a, j.b, j.op)); },
-        dra: { a: function (x) { return { a: (x - 32) / sx - 12 }; }, b: function (x, y, s) { var d = (x - 32) / sx - 12 - s.a; return { b: s.op === '+' ? d : -d }; } }
+        dra: { a: function (x) { return { a: (x - M) / sx - 12 }; }, b: function (x, y, s) { var d = (x - M) / sx - 12 - s.a; return { b: s.op === '+' ? d : -d }; } }
       };
     }
   };
@@ -191,7 +200,7 @@
           if (sett !== s.f) byt(s.f);
           var F = FUNK[s.f], a = s.a, ya = F.f(a), kt = F.d(a), X = ax.X, Y = ax.Y;
           linjeGenom(ax, D.tan, -4, 4, kt, ya - kt * a);
-          ram.flytta('a', X(a), Y(ya), syns(F, a));
+          ram.flytta('a', X(a), Y(ya));
           var jk = bara ? F.d(j.a) : (j.h ? sekant(F, j.a, j.h) : F.d(j.a));
           linjeGenom(ax, D.spok, -4, 4, jk, F.f(j.a) - jk * j.a);
           vis(D.spok, j.f === s.f && (j.a !== a || (!bara && j.h !== s.h)));
@@ -202,7 +211,8 @@
           }
           var h = s.h, b = a + h, yb = F.f(b), ks = h ? sekant(F, a, h) : 0, tri = h && syns(F, b);
           vis(D.sek, !!h); if (h) linjeGenom(ax, D.sek, -4, 4, ks, ya - ks * a);
-          ram.flytta('h', X(b), Y(yb), syns(F, b));
+          var bh = b; while (!syns(F, bh) && Math.abs(bh - a) > 0.05) bh += h > 0 ? -0.05 : 0.05;   // handtaget stannar i grafens kant
+          ram.flytta('h', X(bh), Y(F.f(bh)));
           D.tri.setAttribute('d', tri ? 'M' + X(a) + ' ' + Y(ya) + 'H' + X(b) + 'V' + Y(yb) : '');
           var text = tri && Math.abs(h) >= 0.6 && Math.abs(yb - ya) >= 0.9;
           D.dx.textContent = text ? 'Δx' : ''; satt(D.dx, { x: X(a + h / 2), y: Y(ya) + (yb > ya ? 24 : -12) });
@@ -218,7 +228,7 @@
         mening: bara ? null : function (s) {
           return s.h ? 'Sekanten går genom x = ' + sv(s.a) + ' och x = ' + sv(s.a + s.h) + '.' : 'När h = 0 ligger punkterna på varandra och kvoten blir 0/0. Därför låter man h gå mot 0 och ser vad lutningen närmar sig.';
         },
-        dra: { a: function (x) { return { a: ax.tillX(x) }; }, h: function (x, y, s) { return { h: ax.tillX(x) - s.a }; } }
+        dra: bara ? { a: function (x) { return { a: ax.tillX(x) }; } } : { a: function (x) { return { a: ax.tillX(x) }; }, h: function (x, y, s) { return { h: ax.tillX(x) - s.a }; } }
       };
     };
   }
@@ -235,7 +245,7 @@
   };
   LABB.tangent = {
     namn: 'Följ tangenten', start: { f: 'x2', a: 1 }, val: [FVAL],
-    reglage: [{ id: 'a', namn: 'a', min: -3, max: 3, steg: 0.5, farg: 'gul' }],
+    reglage: [{ id: 'a', namn: 'a', min: -2, max: 2, steg: 0.5, farg: 'gul' }],
     tips: 'Dra i punkten på kurvan eller i reglaget.',
     prova: [
       ['Gissa tangentens lutning i x = −1 innan du drar dit.', 'För x² är f′(x) = 2x, så lutningen är −2. För x³ − 3x är den 0.'],
@@ -248,7 +258,7 @@
   LABB.rotation = {
     namn: 'Rotera kurvan', start: { f: 'rot', b: 4, v: 120, n: 0 },
     val: [{ id: 'f', namn: 'Kurva', alt: [['rot', 'y = √x'], ['kon', 'y = x/2'], ['par', 'y = x²/4']] }],
-    reglage: [{ id: 'v', namn: 'varv', min: 0, max: 360, steg: 10, farg: 'gul' }, { id: 'b', namn: 'b', min: 0.5, max: 4, steg: 0.5, farg: 'krita' }, { id: 'n', namn: 'skivor', min: 0, max: 20, steg: 1, farg: 'bla' }],
+    reglage: [{ id: 'v', namn: 'varv', min: 0, max: 360, steg: 10, farg: 'gul', rad: 1 }, { id: 'b', namn: 'b', min: 0.5, max: 4, steg: 0.5, farg: 'krita' }, { id: 'n', namn: 'skivor', min: 0, max: 20, steg: 1, farg: 'bla' }],
     tips: 'Dra figuren åt sidan för att rotera området, eller använd reglagen.',
     prova: [
       ['Gissa först: vad händer med volymen under √x om b går från 2 till 4?', 'Den blir fyra gånger så stor: från 2π till 8π. Kroppen blir både längre och bredare.'],
@@ -293,17 +303,28 @@
           svg.setAttribute('aria-label', 'Området under y = ' + K.namn + ' från 0 till ' + sv(s.b) + ', roterat ' + s.v + ' grader kring x-axeln' + (N ? ' och delat i ' + N + ' skivor' : '') + '.');
         },
         rader: function (s) {
-          var K = KROPP[s.f], v = K.vol(s.b), r = [['Hela kroppen', (avr(v, 3) === avr(v, 6) ? sv(v, 3) + 'π ' : '') + '≈ ' + sv(v * Math.PI)]];
-          r.push(['Så långt har du roterat', '≈ ' + sv(v * Math.PI * s.v / 360), 'gul']);
-          if (s.n) r.push([s.n + (s.n === 1 ? ' skiva' : ' skivor') + ', hela varvet', '≈ ' + sv(skivor(K, s.b, s.n) * Math.PI), 'bla']); else r.push(['Skivor', 'inga än', 'bla']);
+          var K = KROPP[s.f], v = K.vol(s.b), r = [['Hela kroppen', (avr(v, 3) === avr(v, 6) ? sv(v, 3) + 'π ' : '') + voltal(v * Math.PI)]];
+          r.push(['Så långt har du roterat', voltal(v * Math.PI * s.v / 360), 'gul']);
+          if (s.n) r.push([s.n + (s.n === 1 ? ' skiva' : ' skivor') + ', hela varvet', voltal(skivor(K, s.b, s.n) * Math.PI), 'bla']); else r.push(['Skivor', 'inga än', 'bla']);
           return r;
         },
         visaTal: { v: function (s) { return s.v + '°'; } },
-        jmf: function (j) { return 'V ≈ ' + sv(KROPP[j.f].vol(j.b) * Math.PI) + ' (y = ' + KROPP[j.f].namn + ', b = ' + sv(j.b) + ')'; },
+        jmf: function (j) { return 'V ' + voltal(KROPP[j.f].vol(j.b) * Math.PI) + ' (y = ' + KROPP[j.f].namn + ', b = ' + sv(j.b) + ')'; },
         svep: function (dx, s0) { return { v: s0.v + dx * 0.9 }; }
       };
     }
   };
+
+  // Ett svep som börjar på ett reglage men blir en scroll ska inte ändra värdet: webbläsaren avbryter pekaren, och då läggs värdet tillbaka.
+  function scrollaForbi(inp) {
+    var fore = null;
+    inp.addEventListener('pointerdown', function (e) { fore = e.pointerType === 'touch' ? inp.value : null; });
+    inp.addEventListener('pointercancel', function () {
+      if (fore === null) return;
+      inp.value = fore; fore = null;
+      inp.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+  }
 
   /* ---------- ramen runt labbet: reglage, värden, jämförelse, frågor och knappar ---------- */
   function starta(el, typ, val) {
@@ -323,14 +344,14 @@
     yta.appendChild(fig); yta.appendChild(panel); el.appendChild(yta);
 
     var ram = {
-      delar: {},
+      delar: {}, lage: {},
       svg: function (vb, inre) {
         fig.innerHTML = '<svg class="lab-graf" viewBox="' + vb + '" role="img">' + inre + '</svg>';
         fig.querySelectorAll('[data-d]').forEach(function (x) { ram.delar[x.getAttribute('data-d')] = x; });
         fig.querySelectorAll('[data-h]').forEach(function (x) { ram.delar['h_' + x.getAttribute('data-h')] = x; });
         return fig.firstChild;
       },
-      flytta: function (h, x, y, syns) { var g = ram.delar['h_' + h]; g.setAttribute('transform', 'translate(' + x.toFixed(1) + ' ' + y.toFixed(1) + ')'); vis(g, syns !== false); }
+      flytta: function (h, x, y) { ram.lage[h] = [x, y]; var g = ram.delar['h_' + h]; g.setAttribute('transform', 'translate(' + x.toFixed(1) + ' ' + y.toFixed(1) + ')'); }
     };
     var F = L.skapa(ram), svg = fig.firstChild;
 
@@ -346,7 +367,7 @@
       '<p class="lab-jmf"></p>' +
       '<div class="lab-knappar"><button type="button" class="btn btn-g btn-sm" data-k="ater">Återställ</button>' + (val.liten ? '' : '<button type="button" class="btn btn-g btn-sm" data-k="jmf">Jämför härifrån</button>') + '</div>';
     if (!val.liten) {
-      el.appendChild(mk('div', 'lab-prova', '<h3>Prova om du vill</h3><div class="lab-fragor">' + L.prova.map(function (p) { return '<details><summary>' + p[0] + '</summary><p>' + p[1] + '</p></details>'; }).join('') + '</div>'));
+      el.appendChild(mk('div', 'lab-prova', '<h3>Prova om du vill</h3><div class="lab-fragor' + (L.prova.length % 2 ? ' udda' : '') + '">' + L.prova.map(function (p) { return '<details><summary>' + p[0] + '</summary><p>' + p[1] + '</p></details>'; }).join('') + '</div>'));
       if (val.klart) {
         var v = mk('div', 'lab-vidare', '<span>Redo att räkna? Du kan alltid komma tillbaka hit.</span>'), b = mk('button', 'btn btn-p btn-sm');
         b.type = 'button'; b.textContent = val.knapp || 'Till uppgifterna'; b.onclick = val.klart;
@@ -361,7 +382,7 @@
     function text(r, v) { return F.visaTal && F.visaTal[r.id] ? F.visaTal[r.id](v) : sv(v[r.id]); }
     function skillnad() {
       var fran = sparad ? 'ditt sparade läge' : 'starten';
-      if (F.jmf) return F.jmf(s) === F.jmf(jmf) ? 'Du jämför med ' + fran + ': ' + F.jmf(jmf) + '.' : (sparad ? 'Sparat läge: ' : 'I starten: ') + F.jmf(jmf) + '. Nu: ' + F.jmf(s) + '.';
+      if (F.jmf) return F.jmf(s) === F.jmf(jmf) ? 'Du jämför med ' + fran + ': ' + F.jmf(jmf) + '.' : F.marke ? F.marke + fran + ': ' + F.jmf(jmf) + '.' : (sparad ? 'Sparat läge: ' : 'I starten: ') + F.jmf(jmf) + '. Nu: ' + F.jmf(s) + '.';
       var andrat = [], lika = [];
       L.reglage.forEach(function (r) { if (s[r.id] === jmf[r.id]) lika.push(r.namn); else andrat.push(r.namn + ' från ' + text(r, jmf) + ' till ' + text(r, s)); });
       if (s.f !== jmf.f) return 'Du har bytt funktion. Tryck på Jämför härifrån för att jämföra med det här läget.';
@@ -379,7 +400,7 @@
       R.forEach(function (x) {
         if (F.max && F.max[x.r.id]) x.inp.max = F.max[x.r.id](s);
         x.inp.value = s[x.r.id]; x.ut.textContent = text(x.r, s);
-        x.inp.setAttribute('aria-valuetext', x.r.namn + ' = ' + text(x.r, s) + (F.ekv ? '. ' + E.ekv.textContent : F.rader ? '. ' + F.rader(s)[0].slice(0, 2).join(': ') : ''));
+        x.inp.setAttribute('aria-valuetext', x.r.namn + ' = ' + text(x.r, s) + (F.ekv ? '. ' + E.ekv.textContent : F.rader ? '. ' + F.rader(s)[x.r.rad || 0].slice(0, 2).join(': ') : ''));
       });
       panel.querySelectorAll('.lab-val button').forEach(function (b) { b.setAttribute('aria-pressed', String(s[b.getAttribute('data-v')] === b.getAttribute('data-a'))); });
     }
@@ -394,7 +415,7 @@
       snart();
     }
 
-    R.forEach(function (x) { x.inp.addEventListener('input', function () { var o = {}; o[x.r.id] = +x.inp.value; andra(o); }); });
+    R.forEach(function (x) { scrollaForbi(x.inp); x.inp.addEventListener('input', function () { var o = {}; o[x.r.id] = +x.inp.value; andra(o); }); });
     panel.querySelectorAll('.lab-val button').forEach(function (b) { b.onclick = function () { s[b.getAttribute('data-v')] = b.getAttribute('data-a'); andra({}); }; });
     hitta('[data-k="ater"]').onclick = function () { s = kopia(L.start); jmf = kopia(L.start); sparad = false; rita(); };
     var kj = hitta('[data-k="jmf"]');
@@ -404,13 +425,20 @@
     function dragning(mal, vidDrag, scrollaForbi) {
       mal.addEventListener('pointerdown', function (e) {
         if (e.button) return;
-        var box = svg.getBoundingClientRect(), sk = svg.viewBox.baseVal.width / box.width, x0 = e.clientX, s0 = kopia(s);
+        var box = svg.getBoundingClientRect(), sk = svg.viewBox.baseVal.width / box.width, x0 = e.clientX, s0 = kopia(s), gor = vidDrag;
+        if (!gor) {   // träffytorna kan ligga på varandra: ta handtaget som är närmast fingret
+          var bast = Infinity;
+          Object.keys(F.dra).forEach(function (h) {
+            var p = ram.lage[h], d = Math.hypot((e.clientX - box.left) * sk - p[0], (e.clientY - box.top) * sk + svg.viewBox.baseVal.y - p[1]);
+            if (d <= bast) { bast = d; gor = F.dra[h]; }
+          });
+        }
         try { mal.setPointerCapture(e.pointerId); } catch (x) {}
         mal.classList.add('dras');
         function flytt(ev) {
           if (ev.pointerId !== e.pointerId) return;
           var b = svg.getBoundingClientRect();
-          andra(vidDrag((ev.clientX - b.left) * sk, (ev.clientY - b.top) * sk + svg.viewBox.baseVal.y, s, (ev.clientX - x0) * sk, s0));
+          andra(gor((ev.clientX - b.left) * sk, (ev.clientY - b.top) * sk + svg.viewBox.baseVal.y, s, (ev.clientX - x0) * sk, s0));
         }
         function slut(ev) {
           if (ev.pointerId !== e.pointerId) return;
@@ -422,14 +450,22 @@
       });
       if (!scrollaForbi) mal.addEventListener('touchstart', function (e) { e.preventDefault(); }, { passive: false });
     }
-    Object.keys(F.dra || {}).forEach(function (h) { dragning(ram.delar['h_' + h], F.dra[h], false); });
+    Object.keys(F.dra || {}).forEach(function (h) { dragning(ram.delar['h_' + h], null, false); });
     if (F.svep) dragning(svg, function (x, y, nu, dx, s0) { return F.svep(dx, s0); }, true);
 
+    // Träffytorna är minst 44 px på skärmen, hur liten figuren än är
+    var traffar = fig.querySelectorAll('.traff');
+    function matt() {
+      var w = svg.getBoundingClientRect().width;
+      if (w) traffar.forEach(function (t) { t.setAttribute('r', (23 * svg.viewBox.baseVal.width / w).toFixed(1)); });
+    }
+    if (traffar.length && window.ResizeObserver) new ResizeObserver(matt).observe(svg);
+    matt();
     rita();
     // pilen i linjelabbet mäter texten, så den ritas om när typsnittet är på plats
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { if (el.isConnected) rita(); });
     return { satt: andra, varden: function () { return kopia(s); } };
   }
 
-  window.Labb = { starta: starta, LABB: LABB, ekvation: ekvation, rakning: rakning, summa: summa, sekant: sekant, FUNK: FUNK, KROPP: KROPP, skivor: skivor };
+  window.Labb = { starta: starta, scrollaForbi: scrollaForbi, LABB: LABB, ekvation: ekvation, rakning: rakning, summa: summa, sekant: sekant, FUNK: FUNK, KROPP: KROPP, skivor: skivor };
 })();
