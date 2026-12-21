@@ -2,6 +2,7 @@
 // Testar API-routerna (api/*.js) med låtsasdatabasen i lib/db.js. Ingen riktig Supabase behövs.
 'use strict';
 process.env.STUDYCOACH_FAKE_DB = '1';
+process.env.GRATISLAGE = 'false';   // premiumreglerna testas här; gratisläget i tests/lagen.test.js
 delete process.env.VERCEL;
 const { nollstallFake } = require('../lib/db');
 const pass = require('../lib/pass');

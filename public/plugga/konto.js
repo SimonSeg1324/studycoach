@@ -78,8 +78,13 @@
     return klientP;
   };
 
-  // Är betalning påslagen på servern (STRIPE_SECRET_KEY finns)?
-  Konto.betalning = function () { return config().then(function (c) { return !!c.betalning; }); };
+  // Lägena (lib/installningar.js på servern). Saknas svaret räknas allt som gratis och alla köp som avstängda.
+  // Det styr bara vad som visas: servern nekar köp och låsta uppgifter oavsett vad som står här.
+  Konto.gratislage = function () { return window.GRATISLAGE !== false; };
+  Konto.betalning = function () {
+    if (window.PASSKOP_PA !== true) return Promise.resolve(false);
+    return config().then(function (c) { return c.betalning === true; });
+  };
 
   Konto.konfigurerad = function () { return config().then(function (c) { return !!c.konfigurerad; }); };
 
@@ -223,6 +228,7 @@
   // (t.ex. av inloggningshändelsen) får den samma resultat i stället för att skicka koden igen.
   var vantande = null;
   Konto.losInVantande = function () {
+    if (Konto.gratislage()) return null;   // koden sparas: den ska inte börja räknas ner när allt ändå är gratis
     var kod = Konto.vantandeKod();
     if (kod) { Konto.glomKod(); vantande = { kod: kod, tid: Date.now(), p: Konto.losInKod(kod) }; }
     return vantande && Date.now() - vantande.tid < 15000 ? vantande : null;

@@ -5,7 +5,7 @@
 'use strict';
 const { skicka, lasKropp, token } = require('../lib/http');
 const { db } = require('../lib/db');
-const { stripe } = require('../lib/betalning');
+const { stripe, skapaSession } = require('../lib/betalning');
 const lek = require('../lib/lektioner');
 const { siteUrl } = require('../lib/site');
 const installningar = require('../lib/installningar');
@@ -13,7 +13,7 @@ const installningar = require('../lib/installningar');
 module.exports = async (req, res) => {
   if (req.method !== 'POST') { res.setHeader('Allow', 'POST'); return skicka(res, 405, { fel: 'bara-post' }); }
   // Lektionsförsäljningen är avstängd (lib/installningar.js): ingen bokning sparas och ingen Stripe-session skapas.
-  if (installningar.LEKTIONER_PA !== true) return skicka(res, 403, { fel: 'lektioner-av' });
+  if (!installningar.lektionerPa()) return skicka(res, 403, { fel: 'inte-tillgangligt' });
   const d = db(), s = stripe();
   if (!d || !s) return skicka(res, 503, { fel: 'ej-konfigurerad' });
   const k = lek.kontrollera(await lasKropp(req));
@@ -29,7 +29,7 @@ module.exports = async (req, res) => {
     return skicka(res, 502, { fel: 'databasfel' });
   }
   try {
-    const sess = await s.checkout.sessions.create(lek.sessionsParametrar(rad, k.paket, siteUrl(req)));
+    const sess = await skapaSession('lesson', lek.sessionsParametrar(rad, k.paket, siteUrl(req)));
     await d.uppdateraBokning(rad.id, { stripe_session_id: sess.id });
     skicka(res, 200, { url: sess.url });
   } catch (e) {

@@ -11,13 +11,15 @@
  *   tips     ledtråd, eller en lista med stegvisa ledtrådar
  *   losning  fullständig lösning (HTML/tex), gärna som steg i en <ol>
  *
- * Gratis utan inloggning: ett introduktionsmoment per kurs (m.gratis) och nivåtestet.
- * Övriga moment kräver ett aktivt pass; inloggning och pass hanteras i plugga/konto.js. */
+ * Gratisläget (window.GRATISLAGE, från lib/installningar.js): allt är öppet utan inloggning, inget om pass eller köp visas.
+ * Annars: ett introduktionsmoment per kurs (m.gratis) och nivåtestet är gratis, övriga moment kräver ett aktivt pass.
+ * Inloggning och pass hanteras i plugga/konto.js. Servern avgör alltid vad eleven får. */
 (function () {
   'use strict';
 
   var Plugga = window.Plugga = { kurser: (window.PluggaKatalog || {}).kurser || [], H: {} };
   function lektionerPa() { return window.LEKTIONER_PA === true; }
+  function gratislage() { return window.GRATISLAGE !== false; }
 
   /* ---------- små hjälpfunktioner ---------- */
   var H = Plugga.H;
@@ -252,7 +254,8 @@
     });
     html += '</div>';
     if (!teori) html += tipsBlock() + npBlock();
-    html += '<p class="pl-fot">Innehållet följer Skolverkets centrala innehåll för matematik i årskurs 7–9 (Lgr22) och gymnasiets kurser Matematik 1c–5. Går du a- eller b-spåret finns det mesta av ditt innehåll också här. Ett moment per kurs är gratis att öva på, resten ingår i pluggpaketet. Teorin är fri att läsa.</p>';
+    html += '<p class="pl-fot">Innehållet följer Skolverkets centrala innehåll för matematik i årskurs 7–9 (Lgr22) och gymnasiets kurser Matematik 1c–5. Går du a- eller b-spåret finns det mesta av ditt innehåll också här. ' +
+      (gratislage() ? 'Alla kurser och övningar är just nu gratis.' : 'Ett moment per kurs är gratis att öva på, resten ingår i pluggpaketet. Teorin är fri att läsa.') + '</p>';
     html += '</div></section>';
     root.innerHTML = html;
     wireSearch();
@@ -353,7 +356,7 @@
       html += '<a class="card" href="#plugga/' + k.id + '/' + o.id + '/' + m.id + '"><span class="pl-tag" style="align-self:flex-start">Moment ' + (i + 1) + '</span>' +
         '<span class="display">' + esc(m.namn) + '</span>' +
         (m.kort ? '<span class="muted" style="font-size:15px">' + tx(m.kort) + '</span>' : '') +
-        '<span class="pl-meta">' + (m.gratis ? '<span class="pl-tag free">Gratis</span>' : '') + (done ? '<span class="pl-tag done">Klar · ' + n + ' rätt</span>' : (n ? '<span class="pl-tag">' + n + ' rätt</span>' : '')) +
+        '<span class="pl-meta">' + (m.gratis && !gratislage() ? '<span class="pl-tag free">Gratis</span>' : '') + (done ? '<span class="pl-tag done">Klar · ' + n + ' rätt</span>' : (n ? '<span class="pl-tag">' + n + ' rätt</span>' : '')) +
         '<span class="pl-card-arrow">Öppna</span></span></a>';
     });
     html += '</div></div></section>';
@@ -453,10 +456,10 @@
     return html + '</div><p class="muted pl-level-desc" id="pl-ldesc">' + NIV[current.niva].beskr + '</p>';
   }
 
-  // Gratis moment visar uppgifterna direkt. Låsta moment kollar först inloggning och pass.
+  // Gratisläget och gratis moment visar uppgifterna direkt. Låsta moment kollar först inloggning och pass.
   function startTasks() {
     var c = current, wrap = document.getElementById('pl-task-wrap');
-    if (c.m.gratis) return showTasks();
+    if (gratislage() || c.m.gratis) return showTasks();
     wrap.innerHTML = '<div class="pl-task pl-loading" aria-busy="true"><span class="muted">Kollar ditt pass …</span></div>';
     var sess = Konto ? Konto.session() : Promise.resolve(null);
     sess.then(function (s) { return s ? Konto.profil() : null; }).then(function (p) {
@@ -470,7 +473,7 @@
     current.used = []; current.gen = 1; current.next = null;
     var wrap = document.getElementById('pl-task-wrap');
     wrap.innerHTML = '<div class="pl-tasks-head"><span class="display">Träna</span>' +
-      (current.m.gratis ? '<span class="pl-tag">Gratis moment</span>' : '') + '<span class="pl-streak" id="pl-streak" hidden></span></div>' +
+      (current.m.gratis && !gratislage() ? '<span class="pl-tag">Gratis moment</span>' : '') + '<span class="pl-streak" id="pl-streak" hidden></span></div>' +
       (current.niva ? levelPicker() : '') + '<div id="pl-tasks" class="pl-tasks"></div>';
     wrap.querySelectorAll('.pl-level').forEach(function (b) {
       b.onclick = function () {
@@ -900,12 +903,13 @@
       (weak.length ? '<div class="card pl-res-col"><h2 class="display">Öva mer på</h2><ul class="pl-res-list">' + weak.map(function (x) { return row(x, true); }).join('') + '</ul></div>' : '') +
       (good.length ? '<div class="card pl-res-col"><h2 class="display">Det här klarade du</h2><ul class="pl-res-list">' + good.map(function (x) { return row(x, false); }).join('') + '</ul></div>' : '') +
       '</div>' +
+      (gratislage() ? diagVidare(d.k, weak, introKnapp) :
       '<div class="pl-paket"><div class="pl-paket-main"><span class="display">Lås upp hela pluggpaketet</span>' +
       '<ul class="pl-paket-list">' + PAKET.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' +
       (BET ? '<p class="muted" style="font-size:14px">Har du en elevkod från Simon löser du in den på <a href="#plugga/konto">ditt konto</a>.</p></div>' +
         '<div class="pl-paket-btns"><a class="btn btn-p" href="#plugga/kop" id="pl-diag-buy">Lås upp för 149 kr</a>' + introKnapp + '</div></div>'
       : '<p class="muted" style="font-size:14px">Köp öppnar snart. Anmäl intresse så hör Simon av sig. Har du en elevkod från Simon löser du in den på <a href="#plugga/konto">ditt konto</a>.</p></div>' +
-        '<div class="pl-paket-btns"><a class="btn btn-p" href="' + PAKET_MAIL + '">Anmäl intresse</a>' + introKnapp + '</div></div>') +
+        '<div class="pl-paket-btns"><a class="btn btn-p" href="' + PAKET_MAIL + '">Anmäl intresse</a>' + introKnapp + '</div></div>')) +
       '<div class="pl-actions"><button type="button" class="btn btn-g btn-sm" id="pl-diag-again">Gör om testet med nya uppgifter</button><a class="btn btn-g btn-sm" href="#plugga/nivatest">Välj annan kurs</a></div>' +
       '</div></section>';
     var dbuy = document.getElementById('pl-diag-buy');
@@ -914,8 +918,18 @@
     if (window.SC) window.SC.scrollTop();
   }
 
+  // Gratisläget: vägen vidare från resultatet är rakt till uppgifterna (och ett konto för den som vill spara)
+  function diagVidare(k, weak, extra) {
+    var x = weak[0], inl = !!(Konto && Konto.arInloggad());
+    return '<div class="pl-paket"><div class="pl-paket-main"><span class="display">' + (x ? 'Börja med ' + esc(x.m.namn.toLowerCase()) : 'Fortsätt träna') + '</span>' +
+      '<p class="muted">Varje moment har kort teori och obegränsat med uppgifter på olika nivåer, med tips och fullständiga lösningar.' +
+      (inl ? '' : ' Med ett gratis konto sparas dina framsteg mellan dina enheter.') + '</p></div>' +
+      '<div class="pl-paket-btns"><a class="btn btn-p" href="#plugga/' + k.id + (x ? '/' + x.o.id + '/' + x.m.id : '') + '">' + (x ? 'Öva på momentet' : 'Välj område') + '</a>' +
+      (inl ? '' : '<a class="btn btn-g" href="#plugga/konto/ny">Skapa ett gratis konto</a>') + extra + '</div></div>';
+  }
+
   /* ---------- mina framsteg ----------
-   * Inloggad: streak, lösta uppgifter per moment och nivå (user_progress) och passets slutdatum.
+   * Inloggad: streak, lösta uppgifter per moment och nivå (user_progress) och passets slutdatum (inte i gratisläget).
    * Inte inloggad: det som sparats i den här webbläsaren, plus en uppmaning att logga in. */
   function viewProgress() {
     var s = Konto ? Konto.session() : Promise.resolve(null);
@@ -944,8 +958,9 @@
       '<div class="pl-sum-streak"><span class="pl-sum-n">' + streak + '</span><span><b>' + (streak === 1 ? 'dag' : 'dagar') + ' i rad</b>' +
       '<small>' + (today ? 'Du har pluggat idag. Snyggt!' : streak ? 'Lös en uppgift idag så håller du streaken vid liv.' : 'Lös en uppgift idag så startar en ny streak.') + '</small></span></div>' +
       '<div class="pl-sum-side"><div><small class="muted">Lösta uppgifter</small><b>' + total + '</b></div>' +
+      (gratislage() ? '<div><small class="muted">Övade moment</small><b>' + Object.keys(by).length + '</b></div>' :
       '<div><small class="muted">Ditt pass</small>' + (pass ? '<b>Gäller till ' + esc(datum(p.premium_expires_at)) + '</b><small class="muted">' + days + (days === 1 ? ' dag' : ' dagar') + ' kvar</small>'
-        : '<b>Inget aktivt pass</b><a href="#plugga/konto">Lös in en elevkod eller anmäl intresse</a>') + '</div></div></div>';
+        : '<b>Inget aktivt pass</b><a href="#plugga/konto">Lös in en elevkod eller anmäl intresse</a>') + '</div>') + '</div></div>';
     var any = false;
     html += '<div class="pl-prog-kol">';
     Plugga.kurser.forEach(function (k) {
@@ -1012,7 +1027,7 @@
     root.innerHTML = '<section><div class="wrap" style="min-height:60vh"></div></section>';
     if (!Konto) return;
     Konto.konfigurerad().then(function (ok) {
-      if (!ok) return kontoShell('<div class="card pl-auth"><b>Inloggningen är inte igång ännu.</b><span class="muted">Nivåtestet och ett moment per kurs går att använda utan konto.</span><a class="btn btn-g btn-sm" href="#plugga/nivatest" style="align-self:flex-start">Gör nivåtestet</a></div>', 'Konto');
+      if (!ok) return kontoShell('<div class="card pl-auth"><b>Inloggningen är inte igång ännu.</b><span class="muted">' + (gratislage() ? 'Du kan plugga och göra nivåtestet utan konto.' : 'Nivåtestet och ett moment per kurs går att använda utan konto.') + '</span><a class="btn btn-g btn-sm" href="#plugga/nivatest" style="align-self:flex-start">Gör nivåtestet</a></div>', 'Konto');
       return Konto.session().then(function (sess) { if (sess && sub === 'nytt-losenord') kontoNyttLosen(); else if (sess) kontoInloggad(); else kontoLogin(sub === 'ny' ? 'ny' : 'in'); });
     });
   }
@@ -1025,7 +1040,7 @@
 
   // mode: 'in' (logga in) eller 'ny' (skapa konto)
   function kontoLogin(mode, forifylld) {
-    var ny = mode === 'ny', kod = Konto.vantandeKod();
+    var ny = mode === 'ny', gratis = gratislage(), kod = gratis ? null : Konto.vantandeKod();
     kontoShell('<div class="pl-login"><div class="card pl-auth">' +
       (kod ? '<p class="pl-note-s">Logga in eller skapa ett konto, så löses elevkoden <b>' + esc(kod) + '</b> in direkt.</p>' : '') +
       '<button type="button" class="btn btn-g pl-google" id="pl-google">' + GOOGLE_ICON + 'Fortsätt med Google</button>' +
@@ -1039,8 +1054,8 @@
       '<button type="submit" class="btn btn-p" id="pl-auth-go">' + (ny ? 'Skapa konto' : 'Logga in') + '</button></form>' +
       '<div class="pl-auth-alt">' + (ny ? '<span>Har du redan ett konto?</span> <button type="button" class="pl-linkbtn" id="pl-switch">Logga in</button>'
         : '<span>Inget konto än?</span> <button type="button" class="pl-linkbtn" id="pl-switch">Skapa konto</button><button type="button" class="pl-linkbtn" id="pl-forgot">Glömt lösenordet?</button>') + '</div>' +
-      '</div><div class="pl-login-info"><h2 class="display">Det här får du med ett konto</h2><ul><li>Din streak och dina framsteg per nivå sparas och följer med mellan dina enheter.</li><li>Du kan lösa in en elevkod från Simon.</li></ul>' +
-      '<p class="muted">Du behöver inget konto för teorin, nivåtestet eller det gratis momentet i varje kurs.</p></div></div>', ny ? 'Skapa konto' : 'Logga in');
+      '</div><div class="pl-login-info"><h2 class="display">Det här får du med ett konto</h2><ul><li>Din streak och dina framsteg per nivå sparas och följer med mellan dina enheter.</li>' + (gratis ? '<li>Kontot är gratis.</li>' : '<li>Du kan lösa in en elevkod från Simon.</li>') + '</ul>' +
+      '<p class="muted">' + (gratis ? 'Du behöver inget konto för att plugga. Teorin, uppgifterna, labben och nivåtestet är öppna för alla.' : 'Du behöver inget konto för teorin, nivåtestet eller det gratis momentet i varje kurs.') + '</p></div></div>', ny ? 'Skapa konto' : 'Logga in');
     var f = document.getElementById('pl-auth-form'), msg = f.querySelector('.pl-auth-msg'), go = document.getElementById('pl-auth-go');
     var email = document.getElementById('pl-email'), pw = document.getElementById('pl-pw'), hint = document.getElementById('pl-auth-hint');
     if (forifylld) email.value = forifylld;
@@ -1109,18 +1124,20 @@
     if (!v) { var tb = Konto.tillbaka(); if (tb) { location.hash = tb; return; } }   // t.ex. till köpsidan efter inloggningen
     var losKod = v ? v.p : Promise.resolve(null);
     losKod.then(function (kr) { return Konto.profil(!!kr).then(function (p) { return Konto.betalning().then(function (b) { return { p: p, kr: kr, bet: b }; }); }); }).then(function (x) {
-      var p = x.p || {}, pass = Konto.harPass(p), kr = x.kr, bet = x.bet;
+      var p = x.p || {}, pass = Konto.harPass(p), kr = x.kr, bet = x.bet, gratis = gratislage();
       var days = Konto.dagarKvar(p);
       kontoShell('<div class="pl-acct">' +
         '<div class="card pl-auth"><small class="muted">Inloggad som</small><b class="pl-email">' + esc(p.email || '') + '</b>' +
-        '<div class="pl-pass ' + (pass ? 'on' : '') + '"><small class="muted">Pluggpaketet</small>' +
+        (gratis ? '' : '<div class="pl-pass ' + (pass ? 'on' : '') + '"><small class="muted">Pluggpaketet</small>' +
         (pass ? '<b>Aktivt till ' + esc(datum(p.premium_expires_at)) + '</b><small>' + days + (days === 1 ? ' dag' : ' dagar') + ' kvar' + (p.unlocked_via_code ? ' · upplåst med elevkod' : '') + '</small>'
-          : '<b>Inget aktivt pass</b><small>Ett moment per kurs och nivåtestet är gratis.</small>') + '</div>' +
+          : '<b>Inget aktivt pass</b><small>Ett moment per kurs och nivåtestet är gratis.</small>') + '</div>') +
         '<div class="pl-actions"><a class="btn btn-p btn-sm" href="#plugga/framsteg">Mina framsteg</a>' +
         (bet ? '<a class="btn btn-g btn-sm" href="#plugga/kop">' + (pass ? 'Fyll på 3 månader' : 'Lås upp för 149 kr') + '</a>' : '') +
         '<button type="button" class="btn btn-g btn-sm" id="pl-logout">Logga ut</button></div></div>' +
+        (gratis ? '<div class="card pl-auth"><b>Fortsätt plugga</b><span class="muted">Alla kurser och övningar är just nu gratis. Rätta svar sparas på ditt konto, per moment och nivå.</span>' +
+          '<div class="pl-actions"><a class="btn btn-g btn-sm" href="#plugga">Välj kurs</a><a class="btn btn-g btn-sm" href="#plugga/nivatest">Gör nivåtestet</a></div></div>' :
         '<div class="card pl-auth">' + codeForm('pl-acct-code') +
-        (pass || bet ? '' : '<p class="muted" style="font-size:14px">Ingen kod? Köp öppnar snart. <a href="' + PAKET_MAIL + '">Anmäl intresse för pluggpaketet</a>.</p>') + '</div>' +
+        (pass || bet ? '' : '<p class="muted" style="font-size:14px">Ingen kod? Köp öppnar snart. <a href="' + PAKET_MAIL + '">Anmäl intresse för pluggpaketet</a>.</p>') + '</div>') +
         '</div>', 'Mitt konto');
       wireCode('pl-acct-code', function () { Konto.profil(true).then(kontoInloggad); });
       // Mina lektioner: betalda privatlektioner (bokade inloggad)
@@ -1130,7 +1147,7 @@
         if (!acct.isConnected || (!lektionerPa() && !rows.length)) return;
         acct.insertAdjacentHTML('beforeend', '<div class="card pl-auth"><b>Mina lektioner</b>' + (rows.length
           ? '<ul class="lk-mina">' + rows.map(function (r) {
-            return '<li><b>' + r.lessons_total + (r.lessons_total === 1 ? ' lektion' : ' lektioner') + ' · ' + r.amount_sek + ' kr</b>' +
+            return '<li><b>' + r.lessons_total + (r.lessons_total === 1 ? ' lektion' : ' lektioner') + (lektionerPa() ? ' · ' + r.amount_sek + ' kr' : '') + '</b>' +
               '<small class="muted">Betald ' + esc(datum(r.paid_at || r.created_at)) + ' · ' + (r.meeting_place === 'goteborg' ? 'på plats i Göteborg' : 'digitalt') + '</small>' +
               '<small class="muted">Önskad tid: ' + esc(r.preferred_time) + '</small></li>';
           }).join('') + '</ul><small class="muted">Simon hör av sig om exakta tider. Frågor? Svara på bekräftelsemejlet.</small>'
@@ -1155,6 +1172,7 @@
   /* ---------- köp: sidan där betalningen startas, och tack-sidan efter Stripe ---------- */
   var KOP_FEL = {
     'ej-konfigurerad': 'Köp är inte påslaget ännu. Försök igen senare.',
+    'inte-tillgangligt': 'Köp är inte öppna just nu.',
     betalfel: 'Stripe svarade inte. Inget har dragits. Försök igen om en stund.',
     'inte-inloggad': 'Du blev utloggad. Logga in igen och försök på nytt.',
     natverk: 'Kunde inte nå servern. Kolla internetanslutningen och försök igen.'
@@ -1245,7 +1263,7 @@
     var el = document.getElementById('plugga-banner'), tok = ++bannerTok;
     if (!el) return;
     el.innerHTML = '';
-    if (!Konto || ['kop', 'tack', 'konto', 'nivatest'].indexOf(rutt) !== -1) return;
+    if (!Konto || window.PASSKOP_PA !== true || ['kop', 'tack', 'konto', 'nivatest'].indexOf(rutt) !== -1) return;
     Konto.session().then(function (sess) {
       if (!sess || tok !== bannerTok) return;
       return Promise.all([Konto.profil(), Konto.betalning()]).then(function (r) {
@@ -1282,7 +1300,7 @@
     if (h[0] !== 'plugga') return;
     if (h[1] === 'konto' || h[1] === 'framsteg') return Plugga.render(h.slice(1));
     var k = findCourse(h[1]), m = findMoment(findArea(k, h[2]), h[3]);
-    if (m && !m.gratis) Plugga.render(h.slice(1));
+    if (m && !m.gratis && !gratislage()) Plugga.render(h.slice(1));
   });
 
   /* ---------- routing ---------- */

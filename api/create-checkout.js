@@ -5,12 +5,14 @@
 'use strict';
 const { skicka } = require('../lib/http');
 const { inloggad } = require('../lib/auth');
-const { skapaCheckout, arKonfigurerad } = require('../lib/betalning');
+const { skapaCheckout } = require('../lib/betalning');
+const { passkopPa } = require('../lib/installningar');
 const { siteUrl } = require('../lib/site');
 
 module.exports = async (req, res) => {
   if (req.method !== 'POST') { res.setHeader('Allow', 'POST'); return skicka(res, 405, { fel: 'bara-post' }); }
-  if (!arKonfigurerad()) return skicka(res, 503, { fel: 'ej-konfigurerad' });
+  // Först av allt: är köp på? Annars rörs varken inloggningen, databasen eller Stripe.
+  if (!passkopPa()) return skicka(res, 403, { fel: 'inte-tillgangligt' });
   let a;
   try { a = await inloggad(req); } catch (e) { console.error('create-checkout', e); return skicka(res, 502, { fel: 'databasfel' }); }
   if (a.fel) return skicka(res, a.status, { fel: a.fel });
