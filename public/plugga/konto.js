@@ -78,13 +78,10 @@
     return klientP;
   };
 
-  // Lägena (lib/installningar.js på servern). Saknas svaret räknas allt som gratis och alla köp som avstängda.
+  // Lägena (lib/installningar.js på servern). De kommer från installningar.js. Saknas filen räknas allt som gratis och alla köp som avstängda.
   // Det styr bara vad som visas: servern nekar köp och låsta uppgifter oavsett vad som står här.
   Konto.gratislage = function () { return window.GRATISLAGE !== false; };
-  Konto.betalning = function () {
-    if (window.PASSKOP_PA !== true) return Promise.resolve(false);
-    return config().then(function (c) { return c.betalning === true; });
-  };
+  Konto.betalning = function () { return Promise.resolve(window.PASSKOP_PA === true); };   // inte /api/config: det svaret cachas i fem minuter
 
   Konto.konfigurerad = function () { return config().then(function (c) { return !!c.konfigurerad; }); };
 

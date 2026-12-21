@@ -8,7 +8,7 @@ const path = require('path');
 
 const ROT = path.join(__dirname, '..');
 const envFil = path.join(ROT, '.env.local');
-if (fs.existsSync(envFil)) {
+if (fs.existsSync(envFil) && !process.env.INGEN_ENV_FIL) {   // webbläsartestet kör utan .env.local, så att det aldrig når riktiga tjänster
   fs.readFileSync(envFil, 'utf8').split('\n').forEach(rad => {
     const m = /^\s*([A-Z0-9_]+)\s*=\s*(.*?)\s*$/.exec(rad);
     if (m && !(m[1] in process.env)) process.env[m[1]] = m[2].replace(/^(['"])(.*)\1$/, '$2');
