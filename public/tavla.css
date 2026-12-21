@@ -71,26 +71,29 @@ nav{display:flex;align-items:center}
 @media (max-width:640px){
   :root{--meny:56px}
   .bar{gap:4px 4px}
-  .logo{margin-right:0;min-width:40px}
+  .logo{margin-right:0;min-width:44px}
   .logo span{display:none}
   .nav-main{gap:0}
   .nav-main .nav{padding:0 8px;font-size:15px}.nav-main .nav::after{left:8px;right:8px}
   .nav-end{gap:0}
 }
-@media (max-width:359px){.nav-om{display:none}}
-/* Med lektionerna på blir det en länk till, och då får menyn två rader på mobilen */
-@media (max-width:640px){
+/* smala mobiler: Om mig finns som kapitel på startsidan, så länken får vika när det är trångt */
+@media (max-width:349px){.nav-om{display:none}}
+@media (max-width:389px){html:not(.lektioner-pa) .nav-om{display:none}}
+/* Med lektionerna på blir det en länk till, och då får menyn två rader på mobil och smal surfplatta */
+@media (max-width:760px){
   html.lektioner-pa{--meny:100px}
   html.lektioner-pa .bar{flex-wrap:wrap;align-content:center}
   html.lektioner-pa .nav-end{order:2}
   html.lektioner-pa .nav-main{order:3;flex-basis:100%;margin:0 -8px}
+  html.lektioner-pa .nav-main .nav{padding:0 8px}html.lektioner-pa .nav-main .nav::after{left:8px;right:8px}
 }
 
 /* ---------- knappar ---------- */
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:12px 24px;border-radius:var(--r-sm);font-weight:600;font-size:16px;line-height:1.25;text-align:center;text-decoration:none;cursor:pointer;border:1px solid transparent;transition:background-color .2s,border-color .2s,color .2s,transform .15s}
 .btn:active{transform:scale(.98)}
 .btn-p{background:var(--krita);color:var(--kol)}
-.btn-p:hover{background:#fff;color:var(--kol)}
+.btn-p:hover{background:var(--krita2);color:var(--kol)}
 .btn-g{background:transparent;color:var(--krita);border-color:var(--linje2)}
 .btn-g:hover{color:var(--krita);border-color:var(--krita);background:rgba(243,241,234,.06)}
 .btn-sm{min-height:44px;padding:8px 16px;font-size:15px}
@@ -168,13 +171,14 @@ main{min-height:100vh;min-height:100svh}
 .jamfor h3{font-size:1.35rem}
 .jamfor p{color:var(--krita2);max-width:52ch}
 .formel{font-family:var(--tavla);font-weight:500;font-size:1.6rem;color:var(--krita)!important}
-.tri{display:flex;flex-direction:column;gap:8px;max-width:640px;width:100%;justify-self:end}
+.tri{display:flex;flex-direction:column;gap:8px;max-width:640px;width:100%}
 .tri label{font-weight:600}
 .tri output{font-family:var(--tavla);font-weight:500;font-size:1.35rem;line-height:1.4}
 
 /* kapitel 3: prova själv */
 .prov{background:var(--kol);border:1px solid var(--linje);border-radius:var(--r-lg);padding:32px;display:grid;gap:24px 40px;align-items:center}
 .kap:nth-of-type(odd) .prov{background:var(--yta)}
+.prov .fig{max-width:360px;justify-self:center}
 .prov-form{display:flex;flex-direction:column;gap:16px;min-width:0}
 .prov-q{font-size:1.2rem;line-height:1.5}
 .prov-falt{display:flex;align-items:center;gap:12px;font-size:1.1rem}
@@ -200,7 +204,7 @@ main{min-height:100vh;min-height:100svh}
 
 /* din tur: vägen till uppgifterna */
 .din-tur{align-items:start!important}
-.kurslank{display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:12px}
+.kurslank{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
 .kurslank a{display:flex;align-items:center;justify-content:center;min-height:72px;border:1px solid var(--linje2);border-radius:var(--r-md);font-family:var(--tavla);font-weight:500;font-size:1.5rem;text-decoration:none;transition:border-color .2s,color .2s,background-color .2s}
 .kurslank a:hover{border-color:var(--gul);color:var(--gul)}
 .niva{margin:0;display:grid;grid-template-columns:auto 1fr;gap:8px 16px;align-items:baseline}
@@ -209,11 +213,13 @@ main{min-height:100vh;min-height:100svh}
 
 @media (min-width:900px){
   .oppning .wrap{grid-template-columns:minmax(0,1.05fr) minmax(0,1fr)}
+  .tri{justify-self:end}
   .kap-1 .wrap{grid-template-columns:minmax(0,1fr) minmax(0,1.5fr)}
   .kap-2 .wrap,.kap-4 .wrap,.din-tur{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
   .kap-3 .wrap{grid-template-columns:minmax(0,1fr) minmax(0,1.7fr)}
-  .prov{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr)}
 }
+
+@media (min-width:641px){.prov{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr)}}
 
 /* ---------- lektionssidorna ---------- */
 .tvadel{display:flex;flex-wrap:wrap;gap:40px;align-items:flex-start}
@@ -234,7 +240,7 @@ details>p{padding-bottom:20px;color:var(--krita2);max-width:70ch}
 
 footer{font-size:15px;color:var(--damm);border-top:1px solid var(--linje)}
 footer .wrap{display:flex;align-items:center;flex-wrap:wrap;justify-content:space-between;gap:8px 24px;padding-top:24px;padding-bottom:24px}
-footer a{color:var(--damm);display:inline-block;padding:10px 0}
+footer a{color:var(--damm);display:inline-flex;align-items:center;min-height:44px}
 
 @media (max-width:640px){
   body{font-size:16px}
@@ -243,6 +249,6 @@ footer a{color:var(--damm);display:inline-block;padding:10px 0}
   .lead{font-size:1.1rem}
   .prov{padding:20px}.prov-svar{min-height:0}.prov-svar:empty{display:none}
   .oppning .knappar .btn,.prov .btn{flex:1 1 auto}
-  .kurslank{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .kurslank{gap:8px}.kurslank a{min-height:60px;font-size:1.25rem}
 }
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}

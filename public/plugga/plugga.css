@@ -8,7 +8,6 @@
 .pl-crumbs a:hover{color:var(--gul)}
 .pl-crumbs .sep{color:var(--linje2)}
 .pl-crumbs b{color:var(--krita);font-weight:500}
-@media (max-width:640px){.pl-crumbs a{min-height:36px}}
 
 /* flikar: Träna, Teori, Nivåtest */
 .pl-modes{display:flex;gap:4px;border-bottom:1px solid var(--linje)}
@@ -41,6 +40,7 @@
 .pl-rad small{color:var(--damm);font-size:15px;line-height:1.4;display:block}
 .pl-start{background:var(--yta);border-radius:var(--r-lg);padding:24px;display:flex;flex-direction:column;gap:12px;align-items:flex-start;margin-top:12px}
 .pl-omr{display:grid;gap:16px;grid-template-columns:repeat(auto-fill,minmax(300px,1fr))}
+@media (min-width:900px){.pl-omr:has(>:nth-child(4):last-child){grid-template-columns:repeat(2,minmax(0,1fr))}}
 .pl-omr .display{font-size:1.5rem;line-height:1.2}
 .pl-meta{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin-top:auto;padding-top:8px}
 .pl-tag{font-size:14px;font-weight:600;padding:2px 10px;border-radius:var(--r-sm);background:var(--yta3);color:var(--krita2);white-space:nowrap}
@@ -50,6 +50,7 @@
 .pl-bar i{display:block;height:100%;background:var(--gul);border-radius:6px}
 .pl-card-arrow{font-weight:600;font-size:15px;margin-left:auto;text-decoration:underline;text-decoration-color:var(--gul);text-underline-offset:4px}
 .pl-fot{color:var(--damm);font-size:15px;max-width:90ch}
+#pl-np{margin-top:24px}
 .pl-np-link{font-weight:600;font-size:15px}
 @media (min-width:900px){.pl-grupper{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
 @media (max-width:640px){
@@ -110,6 +111,7 @@
   .pl-tdel.delad>.ex{grid-column:2;grid-row:1/span 2}
 }
 .pl-tfold{background:none;border:0;border-radius:0;border-top:1px solid var(--linje);border-bottom:1px solid var(--linje);padding:0}
+.pl-tfold>summary h2{font-size:1em}
 .pl-tfold>summary{font-family:var(--tavla);font-weight:500;font-size:1.5rem}
 .pl-tfold[open]{padding-bottom:32px}
 .pl-tsec{scroll-margin-top:0;padding-bottom:40px;border-bottom:1px solid var(--linje)}
@@ -215,12 +217,12 @@
 .lab{background:var(--yta);border:1px solid var(--linje2);border-radius:var(--r-lg);padding:24px;display:grid;gap:20px 40px;min-width:0;container:lab/inline-size}
 .lab-forkl{display:flex;flex-direction:column;gap:12px}
 .lab-forkl h3{margin:0}
-.lab-forkl ul{max-width:none;list-style:none;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px 40px}
+.lab-forkl ul{max-width:none;list-style:none;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:16px 40px}
 .lab-forkl li{border-left:3px solid var(--gul);padding-left:16px}
 .lab-forkl li+li{border-color:var(--bla)}
 .lab-yta{display:grid;gap:16px 40px;min-width:0;align-items:start}
 .lab-steg{display:flex;flex-direction:column;gap:12px;min-width:0;scroll-margin-top:calc(var(--meny) + 16px)}
-.lab-steg:focus{outline:none}
+.lab-steg:focus:not(:focus-visible){outline:none}
 .lab-fraga{font-family:var(--tavla);font-weight:500;font-size:1.3rem;line-height:1.35;color:var(--krita)}
 .lab-steg .pl-opt{font-size:16px}
 .lab-graf{display:block;width:100%;max-width:560px;height:auto;justify-self:center}
@@ -239,11 +241,16 @@
 .lab-rad{display:grid;grid-template-columns:88px minmax(0,1fr);gap:0 16px;align-items:center}
 .lab-rad label{font-family:var(--tavla);font-weight:500;font-size:1.25rem;white-space:nowrap}
 .lab-rad .reglage.m{--farg:var(--bla)}
+.lab .reglage:disabled{--farg:var(--damm)}
+.lab-tips{display:flex;flex-direction:column;gap:8px;margin:0;padding:0;list-style:none}
+.lab-tips li{border-left:3px solid var(--gul);padding-left:16px}
+
 .lab-knappar{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
 .lab-svar{display:flex;flex-direction:column;gap:12px;align-items:flex-start;color:var(--krita2)}
 .lab-svar p{max-width:60ch}
 .lab-svar .ok{color:var(--ratt);font-weight:600}.lab-svar .bad{color:var(--fel);font-weight:600}
-.lab-svar:empty{display:none}
+.lab-besked{display:flex;flex-direction:column;gap:12px;align-items:flex-start}
+
 @container lab (min-width:720px){
   .lab-yta{grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);grid-template-rows:auto auto 1fr}
   .lab-graf{grid-column:1;grid-row:1/span 3}
@@ -252,7 +259,7 @@
 @media (max-width:640px){
   .lab,.pl-task{padding:20px 16px}
   .lab-ekv{font-size:1.75rem}
-  .lab-graf text{font-size:19px}.lab-graf .g-namn,.lab-graf .lab-kt,.lab-graf .lab-et{font-size:24px}
+  .lab-graf text{font-size:21px}.lab-graf .g-namn,.lab-graf .lab-kt,.lab-graf .lab-et{font-size:24px}
   .lab-rad{grid-template-columns:80px minmax(0,1fr)}
 }
 
@@ -264,7 +271,7 @@
 .pl-res{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px;align-items:start}
 .pl-res-col{gap:16px}
 .pl-res-col h2,.pl-prog .display{font-size:1.6rem}
-.pl-res-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px}
+.pl-res-list{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,360px),1fr));gap:12px 40px}
 .pl-res-list li{display:flex;align-items:center;gap:12px;min-height:52px}
 .pl-res-ico{flex:none;width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:15px;color:var(--kol)}
 .pl-res-ico.ok{background:var(--ratt)}.pl-res-ico.bad{background:var(--fel)}
@@ -283,7 +290,6 @@
 .pl-prog>.pl-bar{flex:none}
 .pl-prog-list{list-style:none;margin:0;padding:0}
 .pl-prog-list a{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:48px;border-top:1px solid var(--linje);text-decoration:none}
-.pl-tom{max-width:640px}
 .pl-tom .pl-actions{margin-top:8px}
 
 /* ---------- konto och betalvägg ---------- */
@@ -302,6 +308,7 @@
 .pl-code-msg,.pl-auth-msg{font-size:15px;min-height:1.5em;color:var(--damm)}
 .pl-code-msg.ok,.pl-auth-msg.ok{color:var(--ratt)}
 .pl-code-msg.bad,.pl-auth-msg.bad{color:var(--fel)}
+.pl-auth-msg:empty{min-height:0}
 .pl-auth{gap:16px;width:100%;max-width:520px}
 .pl-auth form{display:flex;flex-direction:column;gap:8px}
 .pl-auth form .btn{margin-top:4px}

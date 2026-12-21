@@ -73,11 +73,11 @@
       '<div class="lab-knappar"><button type="button" class="btn btn-p btn-sm" data-d="kolla" hidden>Kontrollera linjen</button>' +
       '<button type="button" class="btn btn-g btn-sm" data-d="tips" hidden>Visa ledtråd</button>' +
       '<button type="button" class="btn btn-g btn-sm" data-d="ater">Återställ värdena</button></div></div>' +
-      '<div class="lab-svar" role="status" aria-live="polite"></div>';
+      '<div class="lab-svar"><ol class="lab-tips" aria-live="polite"></ol><div class="lab-besked" role="status"></div></div>';
     el.appendChild(yta);
 
     function d(n) { return yta.querySelector('[data-d="' + n + '"]'); }
-    var stegEl = yta.querySelector('.lab-steg'), svar = yta.querySelector('.lab-svar'), svg = yta.querySelector('svg');
+    var stegEl = yta.querySelector('.lab-steg'), svar = yta.querySelector('.lab-besked'), tipsEl = yta.querySelector('.lab-tips'), svg = yta.querySelector('svg');
     var rk = document.getElementById(id + 'k'), rm = document.getElementById(id + 'm');
     var D = {}; ['spok', 'linje', 'tri', 'ett', 'kt', 'mal', 'm', 'ekv', 'vk', 'vm', 'kolla', 'tips', 'ater'].forEach(function (n) { D[n] = d(n); });
 
@@ -120,10 +120,13 @@
       svar.appendChild(p);
     }
 
+    function ledtrad(text) { var li = document.createElement('li'); li.textContent = text; tipsEl.appendChild(li); }
+
     function visaSteg(fokus) {
       var f = FRAGOR[s.steg], st = start();
       s.k = st.k; s.m = st.m; s.gissat = null; s.provat = false; s.tips = 0; s.klar = false;
-      svar.innerHTML = '';
+      svar.innerHTML = tipsEl.innerHTML = '';
+      rk.removeAttribute('aria-describedby'); rm.removeAttribute('aria-describedby');
       D.kolla.hidden = D.tips.hidden = !!f;
       D.tips.disabled = D.kolla.disabled = D.ater.disabled = false; D.tips.textContent = 'Visa ledtråd';
       if (f) {
@@ -149,9 +152,11 @@
     function gissa(i) {
       var f = FRAGOR[s.steg];
       s.gissat = i;
-      stegEl.innerHTML = '<p class="lab-fraga">' + f.fraga + '</p><p>Din gissning: <b>' + f.val[i] + '.</b> ' + f.gor + '</p>';
+      stegEl.innerHTML = '<p class="lab-fraga">' + f.fraga + '</p><p id="' + id + 'gor">Din gissning: <b>' + f.val[i] + '.</b> ' + f.gor + '</p>';
       lasUpp();
-      (f.reglage === 'k' ? rk : rm).focus();
+      var r = f.reglage === 'k' ? rk : rm;
+      r.setAttribute('aria-describedby', id + 'gor');   // skärmläsaren får instruktionen när fokus flyttas
+      r.focus();
     }
     function andrad() {
       s.k = +rk.value; s.m = +rm.value;
@@ -177,7 +182,7 @@
         if (val.klart) rad.appendChild(knapp(val.knapp || 'Fler uppgifter', 'btn-p', val.klart));
         rad.appendChild(knapp('Ny linje', 'btn-g', function () { visaSteg(true); }));
         svar.appendChild(rad);
-        rad.firstChild.focus({ preventScroll: true });
+        rad.firstChild.focus();
         return;
       }
       if (s.m !== m && s.k === k) sag('Lutningen stämmer, men linjen ska skära y-axeln i ' + punkt(0, m) + '. Vilket av talen bestämmer det?', 'bad');
@@ -187,13 +192,14 @@
     D.tips.onclick = function () {
       var k = s.mal[0], m = s.mal[1], dy = 2 * k;
       s.tips++;
-      if (s.tips === 1) { sag('Ledtråd 1: m är det y-värde där linjen skär y-axeln, alltså där x = 0. Läs av den inringade punkten på y-axeln.'); D.tips.textContent = 'Nästa ledtråd'; }
-      else { sag('Ledtråd 2: Från ' + punkt(0, m) + ' till ' + punkt(2, dy + m) + ' går du 2 steg åt höger och ' + sv(Math.abs(dy)) + ' steg ' + (dy < 0 ? 'nedåt' : 'uppåt') + '. Hur mycket blir det per steg åt höger?'); D.tips.disabled = true; }
+      if (s.tips === 1) { ledtrad('m är det y-värde där linjen skär y-axeln, alltså där x = 0. Läs av den inringade punkten på y-axeln.'); D.tips.textContent = 'Nästa ledtråd'; }
+      else { ledtrad('Från ' + punkt(0, m) + ' till ' + punkt(2, dy + m) + ' går du 2 steg åt höger och ' + sv(Math.abs(dy)) + ' steg ' + (dy < 0 ? 'nedåt' : 'uppåt') + '. Hur mycket blir det per steg åt höger?'); D.tips.disabled = true; }
     };
     // Återställ: tillbaka till stegets startvärden. Gissningen och uppgiften finns kvar.
     D.ater.onclick = function () {
       var st = start(); s.k = st.k; s.m = st.m; rita();
       if (s.steg === 2) svar.innerHTML = '';
+      else if (s.provat) svar.querySelector('p').textContent = 'Värdena är tillbaka på start. Dra igen om du vill jämföra, eller gå vidare.';
     };
     visaSteg(false);
   }

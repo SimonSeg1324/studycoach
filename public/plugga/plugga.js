@@ -240,7 +240,7 @@
       html += '<a class="card pl-np" href="' + n.href + '" target="_blank" rel="noopener"><span class="display">' + esc(n.t) + '</span>' +
         '<span class="muted" style="font-size:15px">' + esc(n.d) + '</span><span class="pl-np-link">Öppna proven ↗</span></a>';
     });
-    html += '<p class="pl-fot">Proven publiceras av PRIM-gruppen vid Stockholms universitet. Tips: gör provet på tid, rätta själv med bedömningsanvisningarna och öva sedan på momenten du tappade poäng på här i pluggverktyget.</p></div></div>';
+    html += '</div><p class="pl-fot">Proven publiceras av PRIM-gruppen vid Stockholms universitet. Tips: gör provet på tid, rätta själv med bedömningsanvisningarna och öva sedan på momenten du tappade poäng på här i pluggverktyget.</p></div>';
     return html;
   }
 
@@ -323,7 +323,7 @@
       '</aside></div></div></section>';
     root.innerHTML = html;
     root.querySelectorAll('.pl-theory').forEach(function (art) {
-      ordnaTeori(art, { knapp: 'Till uppgifterna', klart: function () { location.hash = '#plugga/' + k.id + '/' + o.id + '/' + art.getAttribute('data-moment'); } });
+      ordnaTeori(art, { knapp: 'Till uppgifterna', klart: function () { hoppaTillUppgifter = true; location.hash = '#plugga/' + k.id + '/' + o.id + '/' + art.getAttribute('data-moment'); } });
     });
     if (mId) {
       var el = document.getElementById('pl-t-' + mId);
@@ -349,6 +349,7 @@
     root.innerHTML = html;
   }
 
+  var hoppaTillUppgifter = false;   // sätts när eleven är klar med labbet på teorisidan
   // Öppnade moment sparas så att startsidan kan visa "Fortsätt där du var"
   function sparaSenast(k, o, m) {
     try { localStorage.setItem('studycoach-senast', JSON.stringify({ lank: '#plugga/' + k.id + '/' + o.id + '/' + m.id, namn: m.namn, kurs: k.namn })); } catch (e) {}
@@ -362,7 +363,7 @@
       '<div class="pl-moment"><div class="pl-main">' +
       '<div class="pl-top"><h1>' + esc(m.namn) + '</h1></div>' +
       (labb ? '<button type="button" class="btn btn-g btn-sm pl-hoppa" id="pl-hoppa">Hoppa till uppgifterna</button>' : '') +
-      '<details class="pl-tfold"' + (labb ? ' open' : '') + '><summary><span>Teori</span></summary><article class="pl-theory">' + tx(m.teori) + '</article></details>' +
+      '<details class="pl-tfold"' + (labb ? ' open' : '') + '><summary><h2>Teori</h2></summary><article class="pl-theory">' + tx(m.teori) + '</article></details>' +
       '<div id="pl-task-wrap" tabindex="-1" role="region" aria-label="Uppgifter"></div>' +
       '</div><aside class="pl-side">' +
       '<div class="card"><b>Fler moment i ' + esc(o.namn.toLowerCase()) + '</b><ul class="pl-list">' +
@@ -382,6 +383,8 @@
     };
     ordnaTeori(root.querySelector('.pl-theory'), { knapp: 'Vidare till uppgifterna', klart: tillUppgifter });
     if (labb) document.getElementById('pl-hoppa').onclick = tillUppgifter;
+    if (hoppaTillUppgifter) setTimeout(tillUppgifter, 0);   // efter att routern har scrollat upp
+    hoppaTillUppgifter = false;
     startTasks();
   }
 
@@ -669,6 +672,7 @@
 
     function finish() {
       st.solved = true;
+      var ny = q('[data-a="ny"]'); ny.classList.remove('btn-g'); ny.classList.add('btn-p');
       var b = q('[data-a="svara"]'); if (b) { b.disabled = true; b.classList.remove('btn-p'); b.classList.add('btn-g'); }
       card.querySelectorAll('.pl-field input').forEach(function (x) { x.readOnly = true; });
     }
