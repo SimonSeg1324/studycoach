@@ -60,6 +60,7 @@
     if (!s) return '';
     if (!window.katex) return s;
     if (big) s = s.replace(/\\frac(?=\{)/g, '\\dfrac');
+    s = s.replace(/\$\$\s*\\begin\{aligned\}([\s\S]+?)\\end\{aligned\}\s*\$\$/g, function (hel, rader) { return rader.indexOf('&&') === -1 ? hel : stegHtml(rader); });
     s = s.replace(/\$\$([\s\S]+?)\$\$/g, function (_, t) {
       return katex.renderToString(t, { displayMode: true, throwOnError: false });
     });
@@ -68,6 +69,35 @@
     });
   }
   Plugga.tx = tx;
+
+  /* Lösning i steg med kritpilar: rader ur aligned där "&& \\text{...}" säger vad som görs på väg till nästa rad.
+   * En rad är "vänster &= höger" eller ett ensamt uttryck. Ordningen i koden är läsordningen. */
+  var STEGPIL = '<svg viewBox="0 0 28 44" aria-hidden="true"><path pathLength="1" d="M4 4Q30 20 7 39"/><path pathLength="1" d="M17 38L6 40L9 28"/></svg>';
+  function stegHtml(rader) {
+    var k = function (t) { return katex.renderToString(t, { throwOnError: false }); };
+    var html = '';
+    rader.split('\\\\').forEach(function (rad, i) {
+      if (!rad.trim()) return;
+      var d = rad.split('&&'), m = d[0].split('&='), text = (d[1] || '').trim(), st = 'style="--r:' + (i + 1) + ';--i:' + i + '"';
+      html += '<div class="steg-rad" ' + st + '>' + (m.length > 1 ? '<span class="v">' + k(m[0]) + '</span><span class="h">' + k('{}=' + m[1]) + '</span>' : '<span class="hel">' + k('\\displaystyle ' + m[0].replace(/&/g, '')) + '</span>') + '</div>';
+      if (text) html += '<div class="steg-pil" ' + st + '>' + STEGPIL + '<span>' + text.split(/(\\text\{[^}]*\})/).map(function (t) { var x = /^\\text\{([^}]*)\}$/.exec(t); return x ? x[1] : t.trim() ? k(t) : ''; }).join('') + '</span></div>';
+    });
+    return '<div class="steg-l">' + html + '</div>';
+  }
+  // "Skriv steg för steg" spelar upp lösningen. Hela lösningen syns från början och kommer tillbaka med ett tryck.
+  function spelbar(tavla) {
+    var l = tavla.querySelector('.steg-l');
+    if (!l || (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)) return;
+    var b = document.createElement('button'), slut = null, vila = 'Visa steg för steg';
+    b.type = 'button'; b.className = 'pl-linkbtn steg-knapp'; b.textContent = vila;
+    function klar() { clearTimeout(slut); slut = null; tavla.classList.remove('spelas'); b.textContent = vila; }
+    b.onclick = function () {
+      if (slut) return klar();
+      tavla.classList.add('spelas'); b.textContent = 'Visa hela lösningen';
+      slut = setTimeout(klar, l.querySelectorAll('.steg-rad').length * 1100 + 400);
+    };
+    tavla.appendChild(b);
+  }
 
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
 
@@ -269,32 +299,13 @@
     wireSearch();
   }
 
-  // Teori: allt om ett område på en sida. Om ett moment anges scrollar sidan dit.
-  // teoriHtml delar upp teorin så att exemplen kan stå bredvid förklaringen på breda skärmar. Ordningen i koden är läsordningen.
+  // Teorin står i läsordning. Labben startas där teorin har en plats för dem, och lösningar i steg går att spela upp.
   function ordnaTeori(art, labbVal) {
-    var delar = [[]];
-    Array.prototype.slice.call(art.childNodes).forEach(function (n) {
-      if (n.nodeType === 1 && n.classList.contains('pl-lab')) delar.push(n, []); else delar[delar.length - 1].push(n);
-    });
-    delar.forEach(function (d) {
-      if (!Array.isArray(d)) { art.appendChild(d); return; }
-      var arEx = function (n) { return n.nodeType === 1 && n.classList.contains('pl-example'); };
-      var ex = d.filter(arEx), i = d.indexOf(ex[0]);
-      if (!d.some(function (n) { return n.textContent.trim(); })) return;
-      var del = document.createElement('div');
-      del.className = 'pl-tdel' + (ex.length ? ' delad' : '');
-      var kol = function (noder, klass) {
-        if (!noder.some(function (n) { return n.textContent.trim(); })) return;
-        var c = document.createElement('div'); c.className = 'pl-tkol' + (klass || '');
-        noder.forEach(function (n) { c.appendChild(n); });
-        del.appendChild(c);
-      };
-      if (ex.length) { kol(d.slice(0, i)); kol(ex, ' ex'); kol(d.slice(i).filter(function (n) { return !arEx(n); })); } else kol(d);
-      art.appendChild(del);
-    });
-    art.querySelectorAll('[data-lab="linje"]').forEach(function (l) { if (window.LinjeLabb) LinjeLabb.starta(l, labbVal); });
+    art.querySelectorAll('.pl-lab').forEach(function (l) { if (window.Labb) Labb.starta(l, l.getAttribute('data-lab'), labbVal); });
+    art.querySelectorAll('.pl-example').forEach(spelbar);
   }
 
+  // Teori: allt om ett område på en sida. Om ett moment anges scrollar sidan dit.
   function viewTheory(k, o, mId) {
     var ai = k.omraden.indexOf(o), prev = k.omraden[ai - 1], next = k.omraden[ai + 1];
     var html = '<section><div class="wrap pl-sida">' +
@@ -355,14 +366,14 @@
     try { localStorage.setItem('studycoach-senast', JSON.stringify({ lank: '#plugga/' + k.id + '/' + o.id + '/' + m.id, namn: m.namn, kurs: k.namn })); } catch (e) {}
   }
 
-  function viewMoment(k, o, m) {
+  function viewMoment(k, o, m, tillLabb) {
     var labb = m.teori.indexOf('data-lab=') !== -1;   // teori som eleven provar i visas öppen
     sparaSenast(k, o, m);
     var html = '<section><div class="wrap pl-sida">' +
       crumbs([{ t: 'Plugga', href: '#plugga' }, { t: k.namn, href: '#plugga/' + k.id }, { t: o.namn, href: '#plugga/' + k.id + '/' + o.id }, { t: m.namn }]) +
       '<div class="pl-moment"><div class="pl-main">' +
       '<div class="pl-top"><h1>' + esc(m.namn) + '</h1></div>' +
-      (labb ? '<button type="button" class="btn btn-g btn-sm pl-hoppa" id="pl-hoppa">Hoppa till uppgifterna</button>' : '') +
+      (labb ? '<div class="knappar"><button type="button" class="btn btn-p btn-sm" id="pl-labbet">Till labbet</button><button type="button" class="btn btn-g btn-sm" id="pl-hoppa">Hoppa till uppgifterna</button></div>' : '') +
       '<details class="pl-tfold"' + (labb ? ' open' : '') + '><summary><h2>Teori</h2></summary><article class="pl-theory">' + tx(m.teori) + '</article></details>' +
       '<div id="pl-task-wrap" tabindex="-1" role="region" aria-label="Uppgifter"></div>' +
       '</div><aside class="pl-side">' +
@@ -382,7 +393,13 @@
       if (window.SC) window.SC.scrollToEl(mal);
     };
     ordnaTeori(root.querySelector('.pl-theory'), { knapp: 'Vidare till uppgifterna', klart: tillUppgifter });
-    if (labb) document.getElementById('pl-hoppa').onclick = tillUppgifter;
+    if (labb) {
+      var fold = root.querySelector('.pl-tfold'), labbet = root.querySelector('.pl-lab');
+      var tillLabbet = function (direkt) { fold.open = true; if (window.SC) window.SC.scrollToEl(labbet, direkt === true); };
+      document.getElementById('pl-hoppa').onclick = tillUppgifter;
+      document.getElementById('pl-labbet').onclick = tillLabbet;
+      if (tillLabb) setTimeout(function () { tillLabbet(true); }, 0);   // #plugga/kurs/område/moment/labb
+    }
     if (hoppaTillUppgifter) setTimeout(tillUppgifter, 0);   // efter att routern har scrollat upp
     hoppaTillUppgifter = false;
     startTasks();
@@ -1297,7 +1314,7 @@
     if (parts[0] === 'kop') { viewKop(parts[1]); document.title = 'Lås upp Studycoach | Studycoach'; return; }
     if (parts[0] === 'tack') { viewTack(); document.title = 'Tack för ditt köp | Studycoach'; return; }
     var k = findCourse(parts[0]), o = findArea(k, parts[1]), m = findMoment(o, parts[2]);
-    if (m) { viewMoment(k, o, m); title = m.namn + ' – ' + k.namn; }
+    if (m) { viewMoment(k, o, m, parts[3] === 'labb'); title = m.namn + ' – ' + k.namn; }
     else if (o) { viewArea(k, o); title = o.namn + ' – ' + k.namn; }
     else if (k) { viewCourse(k); title = k.namn; }
     else viewStart();

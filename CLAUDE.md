@@ -10,7 +10,8 @@ Rör aldrig `main` och slå inte ihop något förrän Simon säger att hela uppg
 
 ## Filer
 - `public/index.html` (vyer, router `show()`; `#om` är ett kapitel på startsidan), `tavla.css` (designsystem: krittavlan), `hem.js` (startsidan), `plugga/plugga.js` (Plugga, betalvägg, `#plugga/kop|tack`, banderoll, konto), `konto.js`.
-- `public/plugga/linjelabb.js` – reglage för k och m i teorin. Platsen markeras med `<div class="pl-lab" data-lab="linje">` i `lib/innehall/ak9.js`.
+- `public/plugga/labb.js` – labben (`linje`, `tallinje`, `derivata`, `tangent`, `rotation`). Platsen markeras med `<div class="pl-lab" data-lab="linje"></div>` i teorin (`lib/innehall/*.js`). Direktlänk: `#plugga/<kurs>/<område>/<moment>/labb`. Plan för fler: `LABB-PLAN.md`.
+- Steg med kritpilar i teorin: `$$\begin{aligned} x + 3 &= 7 && \text{subtrahera 3 från båda sidor}\\ x &= 4 \end{aligned}$$` (`stegHtml` i `plugga.js`).
 - `public/lektion.js` – betalda privatlektioner: paketkort på Priser, formulär `#lektion/<paket>`, tack `#lektion/tack`.
 - `public/plugga/katalog.js` BYGGS (gitignorerad) av `scripts/bygg-katalog.js`: kurser + teori, inga uppgifter.
 - `lib/innehall/*.js` – generatorer, BARA på servern (`lib/innehall.js`, `motor.js`, `gratis.js`). `lib/auth.js`, `pass.js`, `http.js`.
@@ -36,6 +37,6 @@ Rör aldrig `main` och slå inte ihop något förrän Simon säger att hela uppg
 
 ## Starta och testa
 - `npm install`, `node scripts/dev.js` (localhost:3000), `.env.local` enligt `.env.example`, eller `STUDYCOACH_FAKE_DB=1`
-  (+ `STUDYCOACH_FAKE_STRIPE=1`: köp ger pass direkt; elever elev-gratis/elev-premium, kod SIMON-TEST).
+  (+ `STUDYCOACH_FAKE_STRIPE=1`: köp ger pass direkt; elever elev-gratis/elev-premium, öppna `/?elev=premium` för att se sidan som inloggad, kod SIMON-TEST).
 - `npm test` (körs även av CI vid push): plugga, teori, api, betalning, lektioner, konto, db (db kräver PGHOST/PGPORT/PGUSER). Känd bugg: `parse()` läser "2 1/2" som 10,5.
 - Ta INTE Playwright-skärmbilder om Simon inte uttryckligen ber om det (tester och konsolkontroller går bra).

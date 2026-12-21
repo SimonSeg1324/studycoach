@@ -26,6 +26,9 @@
     }
   };
 
+  /* ---------- räta linjen att dra i (samma labb som i Plugga) ---------- */
+  if (window.Labb) window.Labb.starta(id('hem-labb'), 'linje', { liten: true });
+
   /* ---------- triangeln: basen 6, höjden 4. 1 cm = 400/6 enheter i bilden ---------- */
   var x = id('tri-x');
   function rita() {
