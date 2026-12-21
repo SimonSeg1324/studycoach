@@ -1,0 +1,248 @@
+/* Studycoach: krittavlan. Designsystem, startsidan och lektionssidorna. Plugga har sin egen fil (plugga/plugga.css).
+ *
+ * Kritvitt är text och huvudknappar. Kritgult betyder "titta här" eller "du är här".
+ * Kritblått finns bara i matten, för att skilja m från k. Grönt och rött är bara rätt och fel. */
+
+/* Lektionsförsäljning: data-lektion syns bara när lektionerna är på, data-utan-lektion bara när de är av */
+html:not(.lektioner-pa) [data-lektion]{display:none!important}
+html.lektioner-pa [data-utan-lektion]{display:none!important}
+
+/* Typsnitten ligger på samma server (latin-delen från Google Fonts, OFL-licens) */
+@font-face{font-family:'Shantell Sans';font-style:normal;font-weight:500;font-display:swap;src:url(fonts/shantell-sans-latin.woff2) format('woff2')}
+@font-face{font-family:'Instrument Sans';font-style:normal;font-weight:400 600;font-stretch:75% 100%;font-display:swap;src:url(fonts/instrument-sans-latin.woff2) format('woff2')}
+
+:root{
+  color-scheme:dark;
+  --kol:#161616;--yta:#1F1F1F;--yta2:#2A2A2A;--yta3:#363636;
+  --krita:#F3F1EA;--krita2:#D9D7D0;--damm:#B8B6AF;
+  --linje:rgba(243,241,234,.14);--linje2:rgba(243,241,234,.46);
+  --gul:#F0CF65;--gul-svag:rgba(240,207,101,.12);
+  --bla:#8FC4E8;
+  --ratt:#93D6A4;--ratt-svag:rgba(147,214,164,.12);
+  --fel:#F5A195;--fel-svag:rgba(245,161,149,.12);
+  --tavla:"Shantell Sans","Comic Neue",system-ui,sans-serif;--text:"Instrument Sans",system-ui,sans-serif;
+  --r-sm:6px;--r-md:8px;--r-lg:10px;
+  --ease:cubic-bezier(.2,.7,.2,1);
+  --meny:64px
+}
+*{box-sizing:border-box}
+html{scroll-padding-top:calc(var(--meny) + 16px);-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--kol);color:var(--krita);font-family:var(--text);font-size:17px;line-height:1.55;-webkit-font-smoothing:antialiased}
+::selection{background:var(--gul);color:var(--kol)}
+a{color:var(--krita);text-decoration-color:var(--gul);text-decoration-thickness:1.5px;text-underline-offset:4px}
+a:hover{color:var(--gul)}
+button,input,textarea{font-family:inherit;font-size:16px}
+h1,h2,h3,.display{font-family:var(--tavla);font-weight:500;letter-spacing:-.015em;margin:0;text-wrap:balance}
+h1{font-size:clamp(2.5rem,5.4vw,4.75rem);line-height:1.04}
+h2{font-size:clamp(2rem,3.7vw,3.25rem);line-height:1.1}
+h3{font-size:1.5rem;line-height:1.2}
+p{margin:0}
+[hidden]{display:none!important}
+.wrap{max-width:1344px;margin:0 auto;padding:0 32px}
+.muted{color:var(--damm)}
+.lead{font-size:1.2rem;line-height:1.55;color:var(--krita2);max-width:60ch}
+:focus-visible{outline:2px solid var(--gul);outline-offset:3px;border-radius:4px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+/* Kritkorn: en liten mask som gör streck och stora rubriker lite gropiga. Ingen filtereffekt, så det kostar inget att rita om. */
+.krita{-webkit-mask-image:url(bilder/krita.png);mask-image:url(bilder/krita.png);-webkit-mask-size:176px;mask-size:176px}
+h1.krita,h2.krita{padding-bottom:.18em;margin-bottom:-.18em} /* annars klipper masken nederdelen av g och j */
+
+/* ---------- menyn ---------- */
+header{position:sticky;top:0;z-index:10;background:var(--kol);border-bottom:1px solid var(--linje)}
+.bar{display:flex;align-items:center;gap:8px 24px;min-height:var(--meny)}
+.logo{display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--krita);min-height:44px;margin-right:8px}
+.logo svg{flex:none}
+.logo span{font-family:var(--tavla);font-weight:500;font-size:22px;letter-spacing:-.01em}
+.logo:hover{color:var(--krita)}
+nav{display:flex;align-items:center}
+.nav-main{gap:4px}
+.nav-end{gap:4px;margin-left:auto}
+.nav{position:relative;min-height:44px;padding:0 12px;border-radius:var(--r-sm);text-decoration:none;color:var(--krita2);font-size:16px;font-weight:500;display:inline-flex;align-items:center;gap:8px;white-space:nowrap;transition:color .2s}
+.nav::after{content:"";position:absolute;left:12px;right:12px;bottom:6px;height:2px;border-radius:2px;background:var(--gul);transform:scaleX(0);transform-origin:left;transition:transform .2s var(--ease)}
+.nav:hover{color:var(--krita)}
+.nav.on{color:var(--krita)}
+.nav.on::after{transform:scaleX(1)}
+.nav svg{flex:none}
+@media (max-width:900px){
+  .nav-end .nav{min-width:44px;padding:0;justify-content:center}
+  .nav-end .nav span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+}
+@media (max-width:640px){
+  :root{--meny:56px}
+  .bar{gap:4px 4px}
+  .logo{margin-right:0;min-width:40px}
+  .logo span{display:none}
+  .nav-main{gap:0}
+  .nav-main .nav{padding:0 8px;font-size:15px}.nav-main .nav::after{left:8px;right:8px}
+  .nav-end{gap:0}
+}
+@media (max-width:359px){.nav-om{display:none}}
+/* Med lektionerna på blir det en länk till, och då får menyn två rader på mobilen */
+@media (max-width:640px){
+  html.lektioner-pa{--meny:100px}
+  html.lektioner-pa .bar{flex-wrap:wrap;align-content:center}
+  html.lektioner-pa .nav-end{order:2}
+  html.lektioner-pa .nav-main{order:3;flex-basis:100%;margin:0 -8px}
+}
+
+/* ---------- knappar ---------- */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:12px 24px;border-radius:var(--r-sm);font-weight:600;font-size:16px;line-height:1.25;text-align:center;text-decoration:none;cursor:pointer;border:1px solid transparent;transition:background-color .2s,border-color .2s,color .2s,transform .15s}
+.btn:active{transform:scale(.98)}
+.btn-p{background:var(--krita);color:var(--kol)}
+.btn-p:hover{background:#fff;color:var(--kol)}
+.btn-g{background:transparent;color:var(--krita);border-color:var(--linje2)}
+.btn-g:hover{color:var(--krita);border-color:var(--krita);background:rgba(243,241,234,.06)}
+.btn-sm{min-height:44px;padding:8px 16px;font-size:15px}
+.btn-block{width:100%}
+.btn:disabled{opacity:.45;cursor:default;transform:none}
+.knappar{display:flex;flex-wrap:wrap;gap:12px}
+
+/* ---------- ytor ---------- */
+.card{background:var(--yta);border:1px solid var(--linje);border-radius:var(--r-lg);padding:24px;display:flex;flex-direction:column;gap:8px}
+a.card{text-decoration:none;color:inherit;transition:border-color .2s,background-color .2s}
+a.card:hover{border-color:var(--linje2);background:var(--yta2);color:inherit}
+.card.hl{border-color:var(--gul)}
+.grid{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}
+.pill{align-self:flex-start;font-size:14px;font-weight:600;padding:4px 12px;border-radius:var(--r-sm);background:var(--yta3);color:var(--krita)}
+.price{font-family:var(--tavla);font-weight:500;font-size:40px;line-height:1.1}
+.prose{display:flex;flex-direction:column;gap:16px;font-size:1.1rem;line-height:1.65;color:var(--krita2);max-width:66ch}
+
+/* Reglage: spåret är ett kritstreck, handtaget en kritbit */
+.reglage{-webkit-appearance:none;appearance:none;width:100%;height:44px;margin:0;background:transparent;cursor:grab;--farg:var(--gul);touch-action:pan-y}
+.reglage:active{cursor:grabbing}
+.reglage::-webkit-slider-runnable-track{height:4px;border-radius:4px;background:var(--linje2)}
+.reglage::-moz-range-track{height:4px;border-radius:4px;background:var(--linje2)}
+.reglage::-webkit-slider-thumb{-webkit-appearance:none;width:20px;height:32px;margin-top:-14px;border-radius:5px;border:0;background:var(--farg)}
+.reglage::-moz-range-thumb{width:20px;height:32px;border-radius:5px;border:0;background:var(--farg)}
+.reglage:focus-visible{outline:2px solid var(--gul);outline-offset:2px}
+.reglage:disabled{cursor:default;opacity:.35}
+
+/* ---------- vyer ---------- */
+.view{display:none}
+.view.active{display:block}
+.view.byter{animation:in .2s ease-out}
+@keyframes in{from{opacity:0}to{opacity:1}}
+section{padding:40px 0 72px}
+main{min-height:100vh;min-height:100svh}
+
+/* ---------- startsidan: kapitel ---------- */
+.kap{padding:clamp(56px,9vh,112px) 0;border-bottom:1px solid var(--linje)}
+.kap:nth-of-type(even){background:var(--yta)}
+.kap .wrap{display:grid;gap:40px 64px;align-items:center}
+.kap-text{display:flex;flex-direction:column;gap:24px}
+.fig{width:100%;height:auto;display:block;overflow:visible}
+.fig text{font-family:var(--tavla);font-weight:500;fill:var(--krita)}
+.s{fill:none;stroke:var(--krita);stroke-width:3.5;stroke-linecap:round;stroke-linejoin:round}
+.s.gul{stroke:var(--gul);stroke-width:6}.s.bla{stroke:var(--bla)}.s.tunn{stroke-width:2.5;stroke:var(--damm)}
+.fig .pa-yta{paint-order:stroke;stroke:var(--kol);stroke-width:9px;stroke-linejoin:round}
+.fig .t-gul{fill:var(--gul)}.fig .t-bla{fill:var(--bla)}.fig .t-damm{fill:var(--damm)}
+
+/* Strecken ritas en gång när kapitlet kommer in i bild. Klassen rita-pa sätts av hem.js, aldrig vid minskad rörelse. */
+.rita-pa .ritas .drag{stroke-dasharray:1;stroke-dashoffset:1;opacity:0}
+.rita-pa .ritas .ton{opacity:0}
+.rita-pa .ritas.sedd .drag{stroke-dashoffset:0;opacity:1;transition:stroke-dashoffset .9s cubic-bezier(.5,.1,.3,1) var(--v,0s),opacity .01s linear var(--v,0s)}
+.rita-pa .ritas.sedd .ton{opacity:1;transition:opacity .3s ease-out var(--v,0s)}
+
+.oppning{padding:clamp(40px,7vh,88px) 0}
+.oppning .wrap{min-height:min(560px,calc(100svh - 240px))}
+.view .oppning h1{font-size:clamp(2.6rem,5.2vw,4.5rem);max-width:14ch}
+.oppning .lead{max-width:52ch}
+.fortsatt{min-height:28px;color:var(--damm);font-size:16px}
+.fortsatt a{color:var(--krita);font-weight:600;display:inline-flex;min-height:44px;align-items:center}
+
+/* kapitel 1: en timme mot fyra */
+.fokus{display:flex;flex-direction:column;gap:32px}
+.fokus>div{display:flex;flex-direction:column;gap:8px}
+.fokus b{font-family:var(--tavla);font-weight:500;font-size:clamp(1.25rem,2vw,1.6rem);line-height:1.25}
+.fokus svg{display:block;height:24px;overflow:visible}
+.fokus .hel{width:25%}.fokus .bruten{width:100%}
+.fokus path{vector-effect:non-scaling-stroke;fill:none;stroke-linecap:round}
+.fokus .hel path{stroke:var(--gul);stroke-width:10}
+.fokus .bruten path{stroke:var(--damm);stroke-width:5}
+
+/* kapitel 2: triangeln */
+.jamfor{display:grid;gap:24px}
+.jamfor>div{display:flex;flex-direction:column;gap:8px;padding-left:20px;border-left:3px solid var(--linje2)}
+.jamfor>div+div{border-color:var(--gul)}
+.jamfor h3{font-size:1.35rem}
+.jamfor p{color:var(--krita2);max-width:52ch}
+.formel{font-family:var(--tavla);font-weight:500;font-size:1.6rem;color:var(--krita)!important}
+.tri{display:flex;flex-direction:column;gap:8px;max-width:640px;width:100%;justify-self:end}
+.tri label{font-weight:600}
+.tri output{font-family:var(--tavla);font-weight:500;font-size:1.35rem;line-height:1.4}
+
+/* kapitel 3: prova själv */
+.prov{background:var(--kol);border:1px solid var(--linje);border-radius:var(--r-lg);padding:32px;display:grid;gap:24px 40px;align-items:center}
+.kap:nth-of-type(odd) .prov{background:var(--yta)}
+.prov-form{display:flex;flex-direction:column;gap:16px;min-width:0}
+.prov-q{font-size:1.2rem;line-height:1.5}
+.prov-falt{display:flex;align-items:center;gap:12px;font-size:1.1rem}
+.falt{width:120px;min-height:48px;padding:8px 12px;border:1px solid var(--linje2);border-radius:var(--r-sm);font-size:18px;background:var(--kol);color:var(--krita);transition:border-color .2s}
+.falt:focus-visible{border-color:var(--gul);outline-offset:1px}
+.prov-svar{min-height:3.1em;font-weight:500}
+.prov-svar.ok{color:var(--ratt)}.prov-svar.bad{color:var(--fel)}
+.ledtradar{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:8px;color:var(--krita2)}
+.ledtradar li{padding-left:16px;border-left:3px solid var(--gul)}
+.ledtradar:empty{display:none}
+
+/* kapitel 4: om mig */
+.om{align-items:start!important}
+.citat{font-family:var(--tavla);font-weight:500;font-size:clamp(1.5rem,2.4vw,2rem);line-height:1.3;color:var(--gul)}
+.fakta{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+.fakta li{padding:12px 0;border-top:1px solid var(--linje);color:var(--krita2)}
+
+/* så går det till (bara när lektionerna är på) */
+.steg{list-style:none;margin:0;padding:0;display:grid;gap:32px;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));counter-reset:s}
+.steg li{counter-increment:s;display:flex;flex-direction:column;gap:8px}
+.steg li::before{content:counter(s);font-family:var(--tavla);font-weight:500;font-size:2rem;line-height:1;color:var(--gul)}
+.steg b{font-size:1.15rem}.steg span{color:var(--krita2)}
+
+/* din tur: vägen till uppgifterna */
+.din-tur{align-items:start!important}
+.kurslank{display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:12px}
+.kurslank a{display:flex;align-items:center;justify-content:center;min-height:72px;border:1px solid var(--linje2);border-radius:var(--r-md);font-family:var(--tavla);font-weight:500;font-size:1.5rem;text-decoration:none;transition:border-color .2s,color .2s,background-color .2s}
+.kurslank a:hover{border-color:var(--gul);color:var(--gul)}
+.niva{margin:0;display:grid;grid-template-columns:auto 1fr;gap:8px 16px;align-items:baseline}
+.niva dt{font-family:var(--tavla);font-weight:500;font-size:1.25rem;color:var(--gul)}
+.niva dd{margin:0;color:var(--krita2)}
+
+@media (min-width:900px){
+  .oppning .wrap{grid-template-columns:minmax(0,1.05fr) minmax(0,1fr)}
+  .kap-1 .wrap{grid-template-columns:minmax(0,1fr) minmax(0,1.5fr)}
+  .kap-2 .wrap,.kap-4 .wrap,.din-tur{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  .kap-3 .wrap{grid-template-columns:minmax(0,1fr) minmax(0,1.7fr)}
+  .prov{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr)}
+}
+
+/* ---------- lektionssidorna ---------- */
+.tvadel{display:flex;flex-wrap:wrap;gap:40px;align-items:flex-start}
+.stapel{display:flex;flex-direction:column;gap:24px}
+.view h1{max-width:20ch}
+.view section h1{font-size:clamp(2.2rem,4vw,3.25rem)}
+.aside{flex:1 1 300px;min-width:0;background:var(--yta);border:1px solid var(--linje2);border-radius:var(--r-lg);padding:24px;display:flex;flex-direction:column;gap:16px}
+.kv{display:flex;justify-content:space-between;gap:12px;font-size:16px}
+.kv span:first-child{color:var(--damm)}.kv span:last-child{font-weight:600;text-align:right}
+details{background:var(--yta);border:1px solid var(--linje);border-radius:var(--r-md);padding:0 24px;transition:border-color .2s}
+details:hover{border-color:var(--linje2)}
+summary{font-weight:600;cursor:pointer;list-style:none;display:flex;justify-content:space-between;gap:12px;align-items:center;min-height:64px;padding:12px 0}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"+";font-family:var(--tavla);font-size:28px;font-weight:500;line-height:1;color:var(--gul);transition:transform .2s var(--ease)}
+details[open]>summary::after{transform:rotate(45deg)}
+details>p{padding-bottom:20px;color:var(--krita2);max-width:70ch}
+.regler{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:8px;color:var(--krita2)}
+
+footer{font-size:15px;color:var(--damm);border-top:1px solid var(--linje)}
+footer .wrap{display:flex;align-items:center;flex-wrap:wrap;justify-content:space-between;gap:8px 24px;padding-top:24px;padding-bottom:24px}
+footer a{color:var(--damm);display:inline-block;padding:10px 0}
+
+@media (max-width:640px){
+  body{font-size:16px}
+  .wrap{padding:0 20px}
+  section{padding:24px 0 56px}
+  .lead{font-size:1.1rem}
+  .prov{padding:20px}.prov-svar{min-height:0}.prov-svar:empty{display:none}
+  .oppning .knappar .btn,.prov .btn{flex:1 1 auto}
+  .kurslank{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}

@@ -40,7 +40,7 @@
     var billigast = LP.paket.reduce(function (m, p) { return Math.min(m, perLektion(p)); }, Infinity), max = LP.paket.reduce(function (m, p) { return Math.max(m, perLektion(p)); }, 0);
     g.insertAdjacentHTML('beforeend', LP.paket.map(function (p) {
       var basta = p.antal > 1 && perLektion(p) === billigast && billigast < max;
-      return '<div class="card' + (basta ? ' hl' : '') + '" style="padding:' + (basta ? 27 : 28) + 'px;gap:10px"><b style="font-size:18px">' + esc(p.namn) + '</b>' +
+      return '<div class="card' + (basta ? ' hl' : '') + '"><b style="font-size:18px">' + esc(p.namn) + '</b>' +
         '<span class="price">' + kr(p.pris) + '</span>' +
         '<span class="muted" style="font-size:15px">' + (p.antal === 1 ? LP.minuter + ' minuter' : p.antal + ' × ' + LP.minuter + ' min, ' + kr(perLektion(p)) + ' per lektion') + '</span>' +
         '<a class="btn btn-' + (basta ? 'p' : 'g') + ' btn-sm" href="#lektion/' + p.id + '" style="align-self:flex-start;margin-top:auto">Boka och betala</a></div>';
@@ -75,9 +75,9 @@
       return '<label class="lk-paket"><input type="radio" name="paket" value="' + x.id + '"' + (x.id === p.id ? ' checked' : '') + '>' +
         '<span><b>' + esc(x.namn) + '</b><small>' + kr(x.pris) + (x.antal > 1 ? ' · ' + kr(perLektion(x)) + '/lektion' : '') + '</small></span></label>';
     }).join('');
-    root.innerHTML = '<section><div class="wrap" style="display:flex;flex-direction:column;gap:28px">' +
+    root.innerHTML = '<section><div class="wrap pl-sida">' +
       '<nav class="pl-crumbs" aria-label="Var du är"><a href="#priser">Priser</a><span class="sep" aria-hidden="true">/</span><b aria-current="page">Boka lektion</b></nav>' +
-      '<div style="display:flex;flex-direction:column;gap:10px"><span class="eyebrow">Privatlektioner</span><h1 style="font-size:2.8rem">Boka och betala</h1>' +
+      '<div style="display:flex;flex-direction:column;gap:10px"><h1>Boka och betala</h1>' +
       '<p class="lead" style="max-width:620px">Fyll i dina uppgifter och när det passar. Efter betalningen hör jag av mig inom 24 timmar så att vi bestämmer exakt tid. Inget konto behövs.</p></div>' +
       (avbruten ? '<p class="pl-note-s" role="status">Betalningen avbröts. Ingenting har dragits. Dina uppgifter finns kvar nedan.</p>' : '') +
       '<div class="lk-grid"><form class="card lk-form" id="lk-form" novalidate>' +
@@ -167,8 +167,8 @@
   function viewTack() {
     var tok = ++tackTok, sid = lasLagrat(SID);
     document.title = 'Tack för din bokning | Studycoach';
-    root.innerHTML = '<section><div class="wrap" style="display:flex;flex-direction:column;gap:28px">' +
-      '<div style="display:flex;flex-direction:column;gap:10px"><span class="eyebrow">Privatlektioner</span><h1 style="font-size:2.8rem">Tack för din bokning</h1></div>' +
+    root.innerHTML = '<section><div class="wrap pl-sida">' +
+      '<div style="display:flex;flex-direction:column;gap:10px"><h1>Tack för din bokning</h1></div>' +
       '<div class="card pl-auth" id="lk-tack" aria-live="polite" style="max-width:560px;gap:12px"></div></div></section>';
     var box = document.getElementById('lk-tack'), start = Date.now();
     if (!sid) {

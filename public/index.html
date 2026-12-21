@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#161616">
 <title>Studycoach – mattehjälp med Simon</title>
 <link rel="canonical" href="https://studycoachsimon.se/">
 <meta name="description" content="Plugga matte från åk 7 till Matte 5: kort teori, uppgifter som rättas direkt, tips i flera steg och ett gratis nivåtest.">
@@ -18,275 +19,168 @@
 <meta property="og:locale" content="sv_SE">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preload" href="fonts/instrument-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="fonts/instrument-serif-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/shantell-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <!-- Lektionerna slås av och på i lib/installningar.js. Filen byggs av scripts/bygg-katalog.js och laddas före allt annat
      (inte defer), så att lektionsdelarna aldrig blinkar förbi. Saknas filen är lektionerna dolda. -->
 <script src="installningar.js"></script>
 <link rel="stylesheet" href="plugga/katex/katex.min.css">
 <link rel="stylesheet" href="plugga/plugga.css">
-<style>
-/* Lektionsförsäljning: data-lektion syns bara när lektionerna är på, data-utan-lektion bara när de är av */
-html:not(.lektioner-pa) [data-lektion]{display:none!important}
-html.lektioner-pa [data-utan-lektion]{display:none!important}
-/* Typsnitten ligger på samma server (public/fonts, latin-delen från Google Fonts, OFL-licens): ingen extra
-   uppkoppling till Google innan texten kan visas. */
-@font-face{font-family:'Instrument Sans';font-style:normal;font-weight:400 600;font-stretch:75% 100%;font-display:swap;src:url(fonts/instrument-sans-latin.woff2) format('woff2')}
-@font-face{font-family:'Instrument Serif';font-style:normal;font-weight:400;font-display:swap;src:url(fonts/instrument-serif-latin.woff2) format('woff2')}
-@font-face{font-family:'Instrument Serif';font-style:italic;font-weight:400;font-display:swap;src:url(fonts/instrument-serif-italic-latin.woff2) format('woff2')}
-/* vendor/lenis.css, inbakad */
-html.lenis,html.lenis body{height:auto}.lenis:not(.lenis-autoToggle).lenis-stopped{overflow:clip}.lenis [data-lenis-prevent],.lenis [data-lenis-prevent-wheel],.lenis [data-lenis-prevent-touch],.lenis [data-lenis-prevent-vertical],.lenis [data-lenis-prevent-horizontal]{overscroll-behavior:contain}.lenis.lenis-smooth iframe{pointer-events:none}.lenis.lenis-autoToggle{transition-property:overflow;transition-duration:1ms;transition-behavior:allow-discrete}
-/* Designsystem: palett "stone and blueprint", typsnitt Instrument Serif/Sans (tasteskill, service).
-   En knapp-par, en kortstil, en radieskala. Rörelse: hero-entré en gång, hover-mikroanimationer. */
-:root{
-  --bg:#E4E3DF;--surface:#D8D7D2;--card:#F7F6F3;--ink:#26251E;--ink2:#38372F;--muted:#5A5850;
-  --line:rgba(38,37,30,.12);--line2:rgba(38,37,30,.22);
-  --blue:#2456D6;--blue-d:#1B43AE;--blue-l:#DCE4F8;--dark:#26251E;--dark-2:#313029;--dark-ink:#E4E3DF;--dark-muted:#A3A29C;
-  --font-display:"Instrument Serif",Georgia,serif;--font-text:"Instrument Sans",system-ui,sans-serif;
-  --r-sm:10px;--r-md:14px;--r-lg:20px;--ease:cubic-bezier(.2,.7,.2,1)
-}
-*{box-sizing:border-box}
-html{scroll-behavior:smooth}
-html.lenis{scroll-behavior:auto}
-body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font-text);font-size:17px;line-height:1.55;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
-::selection{background:var(--blue);color:#fff}
-a{color:var(--blue);text-decoration-thickness:1px;text-underline-offset:3px}a:hover{color:var(--blue-d)}
-button{font-family:inherit;font-size:16px}
-h1,h2,.display{font-family:var(--font-display);font-weight:400;letter-spacing:-0.012em;margin:0}
-h1{font-size:clamp(3rem,6.4vw,5.4rem);line-height:.98;letter-spacing:-0.016em}
-h1 em,h2 em{font-style:italic;color:var(--blue)}
-h2{font-size:clamp(2.2rem,3.6vw,3.2rem);line-height:1.04}
-p{margin:0}
-.wrap{max-width:1200px;margin:0 auto;padding:0 32px}
-.eyebrow{font-size:13px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--blue)}
-.muted{color:var(--muted)}
-:focus-visible{outline:2px solid var(--blue);outline-offset:3px;border-radius:6px}
-
-/* header */
-header{position:sticky;top:0;z-index:10;background:rgba(228,227,223,.82);backdrop-filter:saturate(1.4) blur(12px);-webkit-backdrop-filter:saturate(1.4) blur(12px);border-bottom:1px solid var(--line)}
-.bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;padding-top:12px;padding-bottom:12px}
-.logo{display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--ink);min-height:44px}
-.logo span{font-family:var(--font-display);font-weight:400;font-size:26px;letter-spacing:-0.01em}
-nav{display:flex;flex-wrap:wrap;align-items:center;gap:2px}
-.nav{position:relative;min-height:44px;padding:10px 14px;border-radius:var(--r-sm);text-decoration:none;color:var(--ink2);font-size:15px;font-weight:500;display:inline-flex;align-items:center;transition:color .2s}
-.nav::after{content:"";position:absolute;left:14px;right:14px;bottom:8px;height:1.5px;background:currentColor;transform:scaleX(0);transform-origin:left;transition:transform .3s var(--ease)}
-.nav:hover{color:var(--ink)}
-.nav:hover::after{transform:scaleX(1)}
-.nav.on{color:var(--blue)}
-.nav.on::after{transform:scaleX(1)}
-[hidden]{display:none!important}
-.nav-main{gap:4px}
-.nav-end{display:flex;align-items:center;gap:8px}
-.nav-framsteg{gap:8px;white-space:nowrap}
-.nav-framsteg svg{flex:none}
-.nav-plugga{border-radius:999px;padding-left:18px;padding-right:20px;gap:8px;font-weight:600}
-.nav-plugga[aria-current]{background:var(--blue-d);box-shadow:0 0 0 3px var(--blue-l)}
-
-/* knappar: ett par, steg vid hover, tryck vid klick */
-.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:13px 22px;border-radius:var(--r-sm);font-weight:500;font-size:16px;text-decoration:none;cursor:pointer;border:1px solid transparent;transition:transform .2s var(--ease),background-color .2s,border-color .2s,color .2s,box-shadow .2s}
-.btn:active{transform:translateY(0) scale(.98)}
-.btn-p{background:var(--blue);color:#fff}
-.btn-p:hover{background:var(--blue-d);color:#fff;transform:translateY(-1px);box-shadow:0 8px 20px rgba(36,86,214,.22)}
-.btn-g{background:transparent;color:var(--ink);border-color:var(--line2)}
-.btn-g:hover{color:var(--ink);border-color:var(--ink);background:rgba(255,255,255,.35);transform:translateY(-1px)}
-.btn-sm{min-height:44px;padding:9px 16px;font-size:15px}
-.btn-block{width:100%}
-.btn .arr{transition:transform .25s var(--ease)}
-.btn:hover .arr{transform:translateX(3px)}
-
-/* kort: en stil, länkade kort lyfter 2px */
-.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r-lg);padding:26px;display:flex;flex-direction:column;gap:8px;transition:transform .25s var(--ease),box-shadow .25s var(--ease),border-color .25s}
-a.card{text-decoration:none;color:inherit}
-a.card:hover{transform:translateY(-2px);box-shadow:0 14px 30px rgba(38,37,30,.10);border-color:var(--line2)}
-.card.hl{border:1.5px solid var(--blue);padding:25.5px}
-.grid{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}
-.pill{align-self:flex-start;font-size:13px;font-weight:600;padding:5px 11px;border-radius:999px}
-.big{font-family:var(--font-display);font-weight:400;font-size:40px;line-height:1;color:var(--blue)}
-.price{font-family:var(--font-display);font-weight:400;font-size:44px;line-height:1}
-
-/* vyer: ingen fade-in på varje kort, bara en kort övertoning när man byter sida */
-.view{display:none}
-.view.active{display:block}
-section{padding:88px 0 104px}
-main{min-height:100vh;min-height:100svh}
-
-/* hero */
-.hero{padding:112px 0 120px;border-bottom:1px solid var(--line);min-height:calc(100vh - 69px);min-height:calc(100svh - 69px);display:flex;align-items:center}
-.hero>.wrap{width:100%}
-.row{display:flex;flex-wrap:wrap;gap:56px;align-items:center}
-.col-main{flex:1 1 560px;min-width:0;display:flex;flex-direction:column;gap:28px}
-.col-side{flex:1 1 340px;min-width:0;display:flex;justify-content:center}
-.chip{align-self:flex-start;background:transparent;border:1px solid var(--line2);color:var(--ink2);font-size:14px;font-weight:500;padding:7px 13px;border-radius:999px}
-.lead{font-size:1.22rem;line-height:1.6;color:var(--ink2);max-width:580px}
-.profile{width:100%;max-width:420px;background:var(--card);border:1px solid var(--line);border-radius:var(--r-lg);padding:30px;display:flex;flex-direction:column;gap:20px;box-shadow:0 24px 60px rgba(38,37,30,.10)}
-.avatar{width:64px;height:64px;border-radius:50%;background:var(--blue);color:#fff;display:flex;align-items:center;justify-content:center;font-family:var(--font-display);font-weight:400;font-size:32px;flex:none}
-.facts{display:flex;flex-direction:column;gap:14px;font-size:15.5px;color:var(--ink2)}
-.fact{display:flex;gap:12px;align-items:flex-start}
-.fact svg{flex:none;margin-top:1px}
-
-.steps{background:var(--dark);color:var(--dark-ink);border-radius:var(--r-lg);padding:56px 48px;display:flex;flex-direction:column;gap:36px}
-.steps h2{color:#F4F3EF}
-.step{display:flex;flex-direction:column;gap:10px;border-top:1px solid #45443C;padding-top:22px}
-.step .n{font-family:var(--font-display);font-weight:400;font-size:28px;line-height:1;color:#9DB4F2}
-.step b{font-size:19px;font-weight:600;color:#F4F3EF}
-.step span{color:var(--dark-muted);line-height:1.6}
-
-.quote{width:100%;max-width:360px;border-radius:var(--r-lg);background:var(--blue);color:#fff;padding:30px;display:flex;flex-direction:column;gap:18px}
-.quote .q{font-family:var(--font-display);font-weight:400;font-size:32px;line-height:1.1}
-.quote .meta{display:flex;flex-direction:column;gap:10px;font-size:15px;color:var(--blue-l);border-top:1px solid rgba(255,255,255,.25);padding-top:16px}
-.prose{display:flex;flex-direction:column;gap:18px;font-size:1.12rem;line-height:1.7;color:var(--ink2)}
-
-.aside{flex:1 1 300px;min-width:0;background:var(--card);border:1.5px solid var(--blue);border-radius:var(--r-lg);padding:30px;display:flex;flex-direction:column;gap:16px;box-shadow:0 18px 40px rgba(36,86,214,.10)}
-.kv{display:flex;justify-content:space-between;gap:12px;font-size:15px}
-.kv span:first-child{color:var(--muted)}.kv span:last-child{font-weight:600;text-align:right}
-
-details{background:var(--card);border:1px solid var(--line);border-radius:var(--r-md);padding:20px 22px;transition:box-shadow .25s,border-color .25s}
-details:hover{border-color:var(--line2)}
-details[open]{box-shadow:0 10px 24px rgba(38,37,30,.07)}
-summary{font-weight:600;cursor:pointer;list-style:none;display:flex;justify-content:space-between;gap:12px;align-items:center}
-summary::-webkit-details-marker{display:none}
-summary::after{content:"+";font-size:24px;font-weight:400;color:var(--blue);transition:transform .25s var(--ease)}
-details[open] summary::after{transform:rotate(45deg)}
-details p{margin-top:12px;color:var(--ink2);line-height:1.65}
-
-footer{border-top:1px solid var(--line);font-size:14px;color:var(--muted)}
-footer .wrap{display:flex;flex-wrap:wrap;justify-content:space-between;gap:16px;padding-top:32px;padding-bottom:32px}
-footer a{color:var(--muted)}
-
-.plhome{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:16px;align-items:stretch}
-.plhome-main{padding:32px;gap:16px;border:1.5px solid var(--blue)}
-.plhome-main h2,.plhome-test h2{font-size:clamp(2rem,3vw,2.6rem)}
-.plhome-test{background:var(--dark);color:var(--dark-ink);border-radius:var(--r-lg);padding:32px;display:flex;flex-direction:column;gap:16px}
-.plhome-test h2{color:#F4F3EF}
-.plhome-test p{color:var(--dark-muted)}
-.plhome-btn{align-self:flex-start;margin-top:auto}
-.lvl{margin:0;display:flex;flex-direction:column;gap:8px}
-.lvl>div{display:flex;align-items:center;gap:16px;min-height:40px;border-top:1px solid var(--line)}
-.lvl dt{flex:none;width:32px;height:32px;border-radius:var(--r-sm);background:var(--blue-l);color:var(--blue);display:flex;align-items:center;justify-content:center;font-family:var(--font-display);font-size:20px}
-.lvl dd{margin:0;color:var(--ink2)}
-.pl-teaser{flex-direction:row;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:24px;padding:32px;border:1.5px solid var(--blue)}
-
-@media (max-width:640px){
-  body{font-size:16px}
-  .wrap{padding:0 20px}
-  h1{font-size:2.9rem}h2{font-size:2.1rem}
-  section{padding:56px 0 72px}.hero{padding:56px 0 64px;min-height:0}
-  .plhome{grid-template-columns:minmax(0,1fr)}.plhome-main,.plhome-test{padding:24px}.plhome-btn{width:100%}
-  .steps{padding:36px 24px}
-  .btn{width:100%}
-  nav .btn{width:auto}
-}
-/* mobil och smal surfplatta: rad 1 = logga + Plugga, rad 2 = menyn + ikonerna för framsteg och konto */
-@media (max-width:720px){
-  .nav{padding:8px 10px;font-size:14px}.nav::after{left:10px;right:10px}
-  .bar{gap:4px 12px;padding-top:8px;padding-bottom:8px}
-  .nav-end{display:contents}.logo{order:1}.nav-plugga{order:2}.bar::after{content:"";order:3;flex-basis:100%;height:0}.nav-main{order:4;flex:1 1 auto;margin:0 -10px}.nav-framsteg{order:5}
-  .nav-framsteg{padding:10px;min-width:44px;justify-content:center}.nav-framsteg span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}.nav-framsteg::after{display:none}
-}
-/* surfplatta: ikonerna för framsteg och konto utan text, så att menyn får plats på en rad */
-@media (min-width:721px) and (max-width:1060px){
-  .nav-framsteg{padding:10px;min-width:44px;justify-content:center}.nav-framsteg span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}.nav-framsteg::after{left:10px;right:10px}
-}
-@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}html{scroll-behavior:auto}}
-</style>
+<link rel="stylesheet" href="tavla.css">
 </head>
 <body>
 
 <header>
   <div class="wrap bar">
-    <a class="logo" href="#hem" aria-label="Studycoach – till startsidan">
-      <svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><rect x="1" y="1" width="32" height="32" rx="8" fill="#2456D6"/><text x="17" y="24.5" text-anchor="middle" fill="#fff" font-family="Instrument Serif, Georgia, serif" font-weight="400" font-size="22">S</text></svg>
+    <a class="logo" href="#hem" aria-label="Studycoach, till startsidan">
+      <svg width="32" height="32" viewBox="0 0 34 34" aria-hidden="true"><path d="M7 4v24h23" fill="none" stroke="#F3F1EA" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M11 23 28 7" fill="none" stroke="#F0CF65" stroke-width="3.6" stroke-linecap="round"/></svg>
       <span>Studycoach</span>
     </a>
     <nav aria-label="Huvudmeny" class="nav-main">
-      <a class="nav" href="#hem" data-view="hem">Hem</a>
-      <a class="nav" href="#om" data-view="om">Om mig</a>
+      <a class="nav" href="#plugga" data-view="plugga">Plugga</a>
+      <a class="nav" href="#plugga/nivatest" data-view="nivatest">Nivåtest</a>
+      <a class="nav nav-om" href="#om" data-view="om">Om mig</a>
       <a class="nav" href="#priser" data-view="priser" data-lektion>Priser &amp; boka</a>
     </nav>
-    <nav aria-label="Pluggverktyget" class="nav-end">
-      <a class="nav nav-framsteg" id="nav-framsteg" href="#plugga/framsteg" data-view="framsteg" hidden aria-label="Mina framsteg"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v16a2 2 0 0 0 2 2h16"/><path d="m19 9-5 5-4-4-3 3"/></svg><span>Mina framsteg</span></a>
-      <a class="nav nav-framsteg nav-konto" id="nav-konto" href="#plugga/konto" data-view="konto" aria-label="Logga in"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg><span>Logga in</span></a>
-      <a class="btn btn-p btn-sm nav-plugga" href="#plugga" data-view="plugga"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="16" height="20" x="4" y="2" rx="2"/><line x1="8" x2="16" y1="6" y2="6"/><path d="M16 14v4M16 10h.01M12 10h.01M8 10h.01M12 14h.01M8 14h.01M12 18h.01M8 18h.01"/></svg>Plugga</a>
+    <nav aria-label="Ditt konto" class="nav-end">
+      <a class="nav" id="nav-framsteg" href="#plugga/framsteg" data-view="framsteg" hidden aria-label="Mina framsteg"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v16a2 2 0 0 0 2 2h16"/><path d="m19 9-5 5-4-4-3 3"/></svg><span>Mina framsteg</span></a>
+      <a class="nav" id="nav-konto" href="#plugga/konto" data-view="konto" aria-label="Logga in"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg><span>Logga in</span></a>
     </nav>
   </div>
 </header>
 
 <main>
 
-<!-- HEM -->
+<!-- HEM: presentationen i kapitel. Text och figurer ligger i HTML; hem.js sköter triangeln, uppgiften och kritstrecken. -->
 <div class="view" id="v-hem">
-  <div class="hero">
-    <div class="wrap row">
-      <div class="col-main" data-enter>
-        <span class="chip" data-lektion>Mattehandledning · digitalt eller i Göteborg</span>
-        <span class="chip" data-utan-lektion>Pluggverktyg · åk 7 till Matte 5</span>
-        <h1>Matte som faktiskt<br>går att <em>förstå.</em></h1>
-        <p class="lead">Jag heter Simon och studerar Teknisk matematik på Chalmers. Sedan hösten 2024 hjälper jag elever att knäcka matten – från grunderna till svåra provuppgifter – i lugn takt och på deras egna villkor.</p>
-        <div style="display:flex;flex-wrap:wrap;gap:12px">
-          <a class="btn btn-p" href="#plugga/nivatest">Gör gratis nivåtest</a>
+  <section class="kap oppning" id="hem">
+    <div class="wrap">
+      <div class="kap-text">
+        <h1 class="krita">Matte som faktiskt går att förstå.</h1>
+        <p class="lead">Jag heter Simon och studerar Teknisk matematik på Chalmers. Sedan hösten 2024 hjälper jag elever att knäcka matten, från grunderna till svåra provuppgifter, i lugn takt och på deras egna villkor.</p>
+        <div class="knappar">
+          <a class="btn btn-p" href="#plugga">Börja plugga</a>
+          <a class="btn btn-g" href="#plugga/nivatest">Gör gratis nivåtest</a>
           <a class="btn btn-g" href="#intro" data-lektion>Boka gratis introlektion</a>
-          <a class="btn btn-g" href="#plugga" data-utan-lektion>Börja plugga</a>
         </div>
+        <p class="fortsatt" id="fortsatt"></p>
       </div>
-      <div class="col-side" data-enter-side>
-        <div class="profile card" style="padding:28px;gap:18px">
-          <div style="display:flex;align-items:center;gap:14px">
-            <div class="avatar" aria-hidden="true">S</div>
-            <div style="display:flex;flex-direction:column;gap:2px"><b style="font-size:18px;font-weight:600">Simon</b><span class="muted" style="font-size:14px" data-lektion>Mattehandledare i Göteborg</span><span class="muted" style="font-size:14px" data-utan-lektion>Skapare av Studycoach</span></div>
-          </div>
-          <div class="facts">
-            <div class="fact"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#2456D6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 10 12 5 2 10l10 5 10-5Z"/><path d="M6 12v5c3 2 9 2 12 0v-5"/></svg><span>Studerar Teknisk matematik, Chalmers</span></div>
-            <div class="fact"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#2456D6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5V5a2 2 0 0 1 2-2h14v16H6a2 2 0 0 0-2 2.5Z"/><path d="M8 7h8M8 11h6"/></svg><span>Naturvetenskap, Norra Real i Stockholm</span></div>
-            <div class="fact"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#2456D6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span>Mattehandledare sedan hösten 2024</span></div>
-            <div class="fact" data-lektion><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#2456D6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12v9H4v-9"/><path d="M2 7h20v5H2z"/><path d="M12 21V7"/><path d="M12 7H8a2.5 2.5 0 0 1 0-5c3 0 4 5 4 5Z"/><path d="M12 7h4a2.5 2.5 0 0 0 0-5c-3 0-4 5-4 5Z"/></svg><span>Första lektionen är gratis</span></div>
-          </div>
-        </div>
+      <svg class="fig krita ritas" viewBox="24 10 600 425" role="img" aria-label="Kritteckning av en rät linje, y = kx + m. m visar var linjen börjar på y-axeln och k hur brant den är."><path class="s  drag" pathLength="1" d="M30 370Q56.2 369.1 69.4 369.5Q82.5 369.9 95.6 369.6Q108.7 369.3 121.9 369.6Q135.0 369.9 148.1 369.9Q161.3 369.9 174.4 369.0Q187.5 368.0 200.6 367.9Q213.7 367.7 226.9 369.0Q240.0 370.3 253.1 369.3Q266.2 368.3 279.4 368.2Q292.5 368.1 305.6 369.3Q318.8 370.5 331.9 369.6Q345.0 368.7 358.1 369.2Q371.3 369.8 384.4 369.2Q397.5 368.5 410.6 368.7Q423.8 368.9 436.9 368.1Q450.0 367.3 463.1 368.0Q476.3 368.7 489.4 369.1Q502.5 369.4 515.6 368.8Q528.8 368.2 541.9 368.1L555 368"/><path class="s  drag" pathLength="1" d="M110 425Q110.6 398.7 110.5 385.5Q110.3 372.3 109.2 359.2Q108.2 346.0 109.2 332.8Q110.3 319.7 110.0 306.5Q109.6 293.3 109.1 280.2Q108.6 267.0 108.1 253.8Q107.6 240.7 108.8 227.5Q110.1 214.3 109.4 201.2Q108.7 188.0 109.0 174.8Q109.4 161.7 109.6 148.5Q109.7 135.3 109.4 122.2Q109.1 109.0 109.3 95.8Q109.6 82.7 108.7 69.5Q107.8 56.3 107.9 43.2L108 30" style="--v:0.15s"/><path class="s  drag" pathLength="1" d="M543 358L556 368L542 379" style="--v:0.5s"/><path class="s  drag" pathLength="1" d="M98 43L108 29L119 42" style="--v:0.5s"/><path class="s gul drag" pathLength="1" d="M48 327Q70.9 314.2 82.0 307.1Q93.1 300.0 104.7 293.7Q116.3 287.3 127.6 280.5Q138.8 273.7 149.7 266.2Q160.5 258.6 171.9 251.9Q183.2 245.2 194.5 238.4Q205.9 231.7 217.6 225.7Q229.3 219.6 240.3 212.3Q251.3 205.0 262.7 198.4Q274.1 191.8 285.3 184.8Q296.4 177.7 307.8 171.1Q319.2 164.5 330.4 157.6Q341.7 150.7 353.0 143.9Q364.2 137.1 375.7 130.5Q387.1 124.0 398.4 117.2Q409.7 110.4 421.2 103.9Q432.7 97.4 443.8 90.5Q455.0 83.5 466.4 76.9Q477.9 70.4 488.9 63.2L500 56" style="--v:0.5s"/><path class="s tunn drag" pathLength="1" d="M270 194Q300.0 195.1 315.0 195.4Q330.0 195.6 345.0 195.1Q360.0 194.5 375.0 194.3L390 194" style="--v:1.2s"/><path class="s tunn drag" pathLength="1" d="M390 194Q388.9 161.0 389.5 144.5L390 128" style="--v:1.35s"/><text class="ton t-damm" x="330" y="224.0" font-size="24" text-anchor="middle" style="--v:1.4s">1</text><text class="ton t-gul" x="406" y="168.0" font-size="34" style="--v:1.5s">k</text><text class="ton" font-size="25" style="--v:1.5s"><tspan x="436" y="157">så brant</tspan><tspan x="436" y="185">är den</tspan></text><circle class="ton" cx="110" cy="290" r="9" fill="var(--bla)" style="--v:1.2s"/><text class="ton t-bla" x="62" y="302" font-size="34" style="--v:1.3s">m</text><text class="ton " x="134" y="326" font-size="25" style="--v:1.3s">här börjar den</text><text class="ton" x="140" y="72" font-size="46" style="--v:1.7s">y = <tspan class="t-gul">k</tspan>x + <tspan class="t-bla">m</tspan></text></svg>
+    </div>
+  </section>
+
+  <section class="kap kap-1">
+    <div class="wrap">
+      <div class="kap-text">
+        <h2 class="krita">Lägg undan telefonen.</h2>
+        <p class="lead">En timme med full fokus och mobilen i ett annat rum ger ofta mer än fyra timmar med den bredvid dig. Ge uppgiften din uppmärksamhet, så hinner du tänka klart.</p>
+      </div>
+      <div class="fokus">
+        <div><b>En timme, mobilen i ett annat rum</b><svg class="hel krita ritas" viewBox="0 0 250 24" preserveAspectRatio="none" aria-hidden="true"><path class="drag" pathLength="1" d="M3 13Q60 10 120 13T247 11"/></svg></div>
+        <div><b>Fyra timmar, mobilen bredvid</b><svg class="bruten krita" viewBox="0 0 1000 24" preserveAspectRatio="none" aria-hidden="true"><path d="M0 10.1L31 10.8M49 10.6L80 10.2M104 13.8L124 13.6M141 12.1L167 12.6M187 12.5L216 13.8M235 12.9L260 11.0M276 12.1L321 12.2M333 12.3L357 10.1M378 10.2L410 12.5M428 11.4L462 12.8M484 10.2L493 12.7M519 11.8L536 12.4M553 11.3L574 11.5M595 11.5L614 13.1M627 12.9L656 11.2M671 11.0L710 10.7M728 10.4L762 11.3M779 11.8L819 13.4M833 12.6L854 13.5M872 10.5L889 12.1M904 13.4L942 10.7M958 12.6L997 13.2"/></svg><span class="muted">Varje lucka är en gång du tittar bort och måste hitta tillbaka.</span></div>
       </div>
     </div>
-  </div>
+  </section>
 
-  <div class="wrap" style="padding-top:72px;padding-bottom:0">
-    <div class="plhome">
-      <div class="card plhome-main">
-        <span class="pill" style="background:var(--blue-l);color:var(--blue)">Prova gratis</span>
-        <h2>Plugga själv i pluggverktyget</h2>
-        <p class="muted">Välj kurs från åk 7 till Matte 5. Kort teori, uppgifter som rättas direkt, tips i flera steg och fullständiga lösningar när du fastnar. Ett moment per kurs är gratis. Resten ingår i pluggpaketet: 149 kr för 3 månaders full tillgång, engångsbetalning.</p>
-        <dl class="lvl" aria-label="Nivåer">
-          <div><dt>E</dt><dd>Raka standarduppgifter</dd></div>
-          <div><dt>C</dt><dd>Baklängesproblem och textuppgifter</dd></div>
-          <div><dt>A</dt><dd>Resonemang och flerstegsproblem</dd></div>
+  <section class="kap kap-2">
+    <div class="wrap">
+      <div class="kap-text">
+        <h2 class="krita">Förstå varför, inte bara hur.</h2>
+        <div class="jamfor">
+          <div><h3>Känna igen formeln</h3><p class="formel">A = b · h / 2</p><p>Du vet att du ska ta basen gånger höjden och dela med två. Men varför två?</p></div>
+          <div><h3>Förstå vad den beskriver</h3><p>Rita en rektangel runt triangeln. Höjden delar den i två mindre rektanglar, och triangeln täcker precis hälften av var och en. Därför delar du med två.</p></div>
+        </div>
+        <p class="muted">Den som förstår en formel behöver inte plugga in den rakt upp och ner.</p>
+      </div>
+      <div class="tri" id="tri">
+        <svg class="fig krita" viewBox="34 12 412 316" role="img" aria-label="En triangel med basen 6 cm och höjden 4 cm, inritad i en rektangel med samma bas och höjd.">
+          <defs><pattern id="skraffering" width="11" height="11" patternUnits="userSpaceOnUse" patternTransform="rotate(38)"><path d="M0 0V11" stroke="#F0CF65" stroke-width="5" opacity=".62"/></pattern></defs>
+          <path class="s tunn" d="M40 20Q66.7 18.8 80.0 19.1Q93.3 19.3 106.7 20.1Q120.0 20.9 133.3 20.1Q146.7 19.3 160.0 19.4Q173.3 19.5 186.7 19.6Q200.0 19.7 213.3 19.7Q226.7 19.7 240.0 19.7Q253.3 19.7 266.7 20.5Q280.0 21.3 293.3 20.1Q306.7 18.9 320.0 18.7Q333.3 18.4 346.7 19.9Q360.0 21.4 373.3 21.3Q386.7 21.2 400.0 21.4Q413.3 21.6 426.7 20.8Q440.0 20.0 440.1 33.2Q440.2 46.4 439.4 59.6Q438.6 72.8 438.6 86.0Q438.6 99.2 439.8 112.4Q440.9 125.6 440.1 138.8Q439.2 152.0 439.1 165.2Q438.9 178.4 439.2 191.6Q439.5 204.8 439.7 218.0Q439.9 231.2 440.3 244.4Q440.7 257.6 440.3 270.8Q440.0 284.0 426.7 284.3Q413.3 284.5 400.0 284.7Q386.7 284.9 373.3 285.1Q360.0 285.4 346.7 284.5Q333.3 283.7 320.0 284.2Q306.7 284.7 293.3 283.8Q280.0 283.0 266.7 284.2Q253.3 285.5 240.0 284.1Q226.7 282.7 213.3 283.0Q200.0 283.4 186.7 283.0Q173.3 282.6 160.0 282.7Q146.7 282.7 133.3 282.7Q120.0 282.7 106.7 283.2Q93.3 283.8 80.0 284.7Q66.7 285.6 53.3 284.8Q40.0 284.0 40.4 270.8Q40.8 257.6 39.9 244.4Q38.9 231.2 39.2 218.0Q39.4 204.8 39.9 191.6Q40.5 178.4 40.3 165.2Q40.1 152.0 39.9 138.8Q39.7 125.6 40.6 112.4Q41.4 99.2 40.9 86.0Q40.4 72.8 39.9 59.6Q39.5 46.4 39.7 33.2L40 20"/>
+          <path id="tri-yta" d="M40 284L180 20L440 284Z" fill="url(#skraffering)"/>
+          <path id="tri-kant" class="s gul" d="M40 284L180 20L440 284Z"/>
+          <path id="tri-h" class="s tunn" d="M180 26V280" stroke-dasharray="2 11"/>
+          <text x="240" y="318" font-size="24" text-anchor="middle">6 cm</text>
+          <text id="tri-ht" class="pa-yta" x="192" y="190" font-size="24">4 cm</text>
+        </svg>
+        <label for="tri-x">Flytta toppen och se vad som händer med arean</label>
+        <input class="reglage" id="tri-x" type="range" min="0" max="6" step="0.1" value="2.1">
+        <output for="tri-x" id="tri-ut">6 · 4 / 2 = 12 cm². Hälften av rektangeln.</output>
+      </div>
+    </div>
+  </section>
+
+  <section class="kap kap-3">
+    <div class="wrap">
+      <div class="kap-text">
+        <h2 class="krita">Prova själv.</h2>
+        <p class="lead">Man lär sig matte genom att räkna. Svara, få veta direkt hur det gick och ta en ledtråd när du fastnar. Ett fel svar säger ofta precis vad du ska titta på härnäst.</p>
+      </div>
+      <div class="prov">
+        <form class="prov-form" id="prov" novalidate>
+          <p class="prov-q">En triangel har basen 8&nbsp;cm och höjden 5&nbsp;cm. Hur stor är arean?</p>
+          <div class="prov-falt"><label for="prov-in">Arean är</label><input class="falt" id="prov-in" type="text" inputmode="decimal" autocomplete="off" aria-describedby="prov-svar"><span>cm²</span></div>
+          <div class="knappar"><button type="submit" class="btn btn-p btn-sm">Kontrollera svar</button><button type="button" class="btn btn-g btn-sm" id="prov-tips">Visa ledtråd</button></div>
+          <ol class="ledtradar" id="prov-ledtradar" aria-live="polite"></ol>
+          <p class="prov-svar" id="prov-svar" role="status"></p>
+        </form>
+        <svg class="fig krita ritas" viewBox="0 0 360 270" role="img" aria-label="Triangel med basen 8 cm och höjden 5 cm."><path class="s  drag" pathLength="1" d="M30 215Q57.3 216.2 70.9 216.3Q84.5 216.5 98.2 216.4Q111.8 216.3 125.5 215.8Q139.1 215.2 152.7 215.5Q166.4 215.7 180.0 214.9Q193.6 214.1 207.3 215.1Q220.9 216.1 234.5 215.6Q248.2 215.2 261.8 214.8Q275.5 214.3 289.1 214.0Q302.7 213.6 316.4 214.3Q330.0 215.0 319.9 205.2Q309.8 195.5 299.4 185.9Q289.0 176.4 277.6 168.2Q266.1 159.9 256.4 149.7Q246.6 139.5 235.7 130.6Q224.8 121.7 214.0 112.7Q203.3 103.6 192.9 94.1Q182.6 84.6 172.6 74.7Q162.6 64.8 152.2 55.3Q141.8 45.8 130.9 36.9Q120.0 28.0 114.2 41.7Q108.5 55.3 101.2 68.3Q94.0 81.3 88.3 95.0Q82.7 108.8 75.3 121.7Q67.9 134.6 62.1 148.2Q56.2 161.8 49.0 174.8Q41.8 187.8 35.9 201.4L30 215"/><path class="s tunn drag" pathLength="1" d="M120 34Q118.5 63.3 119.2 78.0Q120.0 92.7 119.2 107.3Q118.4 122.0 119.5 136.7Q120.6 151.3 121.0 166.0Q121.4 180.7 120.7 195.3L120 210" style="--v:0.5s"/><path class="s tunn drag" pathLength="1" d="M120 199L136 199L136 214" style="--v:0.7s"/><text class="ton " x="180" y="254" font-size="26" text-anchor="middle" style="--v:0.8s">8 cm</text><text class="ton " x="132" y="140" font-size="26" style="--v:0.8s">5 cm</text></svg>
+      </div>
+    </div>
+  </section>
+
+  <section class="kap kap-4" id="om" tabindex="-1">
+    <div class="wrap om">
+      <div class="kap-text">
+        <h2 class="krita">Jag förklarar tills det klickar.</h2>
+        <p class="citat">”Matte är inte din fiende.”</p>
+        <ul class="fakta">
+          <li>Studerar Teknisk matematik, Chalmers</li>
+          <li>Naturvetenskap, Norra Real i Stockholm</li>
+          <li>Mattehandledare sedan hösten 2024</li>
+        </ul>
+      </div>
+      <div class="prose">
+        <p>Jag gick naturvetenskapsprogrammet på Norra Real i Stockholm och läser nu civilingenjörsprogrammet Teknisk matematik på Chalmers. Jag har undervisat i matematik privat sedan hösten 2024. Jag vet hur det är att sitta med en uppgift som inte vill lösa sig – och hur skönt det är när det plötsligt klickar.</p>
+        <p data-lektion>På lektionerna utgår vi från det du jobbar med just nu: läxor, ett kommande prov eller ett område som känns rörigt. Målet är att du ska förstå varför metoden fungerar, inte bara hur den ser ut.</p>
+        <p>Jag älskar att räkna matte och vill att DU också ska kunna känna att matte inte är din fiende.</p>
+        <div class="knappar" data-lektion><a class="btn btn-p" href="#intro">Träffa mig gratis</a></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="kap" data-lektion>
+    <div class="wrap">
+      <h2 class="krita">Så går det till</h2>
+      <ol class="steg">
+        <li><b>Gratis introlektion</b><span>Vi lär känna varandra och tar reda på var du är och hur du lär dig bäst.</span></li>
+        <li><b>En plan för dig</b><span>Utifrån det gör jag upplägget – vad vi börjar med och hur ofta vi ses.</span></li>
+        <li><b>Vi räknar tillsammans</b><span>Digitalt eller på plats i Göteborg. Du bokar själv nästa tid i kalendern.</span></li>
+      </ol>
+    </div>
+  </section>
+
+  <section class="kap">
+    <div class="wrap din-tur">
+      <div class="kap-text">
+        <h2 class="krita">Nu är det din tur.</h2>
+        <p class="lead">Välj din kurs. Du får kort teori, uppgifter som rättas direkt, tips i flera steg och fullständiga lösningar.</p>
+        <nav class="kurslank" aria-label="Välj kurs">
+          <a href="#plugga/ak7">Åk 7</a><a href="#plugga/ak8">Åk 8</a><a href="#plugga/ak9">Åk 9</a><a href="#plugga/ma1">Ma 1</a><a href="#plugga/ma2">Ma 2</a><a href="#plugga/ma3">Ma 3</a><a href="#plugga/ma4">Ma 4</a><a href="#plugga/ma5">Ma 5</a>
+        </nav>
+      </div>
+      <div class="kap-text">
+        <h3>Osäker på var du ska börja?</h3>
+        <p>Gör nivåtestet: åtta till tio blandade uppgifter, en från varje del av kursen. Du ser efteråt vad du klarar och vad du behöver öva mer på. Gratis, utan inloggning.</p>
+        <div class="knappar"><a class="btn btn-p" href="#plugga/nivatest">Gör nivåtestet</a></div>
+        <dl class="niva" aria-label="Nivåer">
+          <dt>E</dt><dd>Raka standarduppgifter</dd>
+          <dt>C</dt><dd>Baklängesproblem och textuppgifter</dd>
+          <dt>A</dt><dd>Resonemang och flerstegsproblem</dd>
         </dl>
-        <span class="muted" style="font-size:14px">Nivåerna finns i alla kurser, från åk 7 till Matte 5.</span>
-        <a class="btn btn-p plhome-btn" href="#plugga">Börja plugga<svg class="arr" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
-      </div>
-      <div class="plhome-test">
-        <h2>Gratis nivåtest</h2>
-        <p>Åtta till tio blandade uppgifter, en från varje del av kursen. Ingen inloggning. Du ser efteråt vad du klarar och vad du behöver öva mer på.</p>
-        <a class="btn btn-p plhome-btn" href="#plugga/nivatest">Gör nivåtestet<svg class="arr" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+        <p class="muted">Ett moment per kurs är gratis. Resten ingår i pluggpaketet: 149 kr för 3 månaders full tillgång, engångsbetalning.</p>
       </div>
     </div>
-  </div>
-
-  <div class="wrap" style="padding-top:72px;padding-bottom:32px;display:flex;flex-direction:column;gap:24px">
-    <h2>Från högstadiet till Matte 5</h2>
-    <div class="grid">
-      <div class="card"><span class="big">Åk 7–9</span><b>Högstadiet</b><span class="muted" style="font-size:15px">Taluppfattning, algebra, ekvationer och geometri.</span></div>
-      <div class="card"><span class="big">Ma 1–2</span><b>Gymnasiet, grund</b><span class="muted" style="font-size:15px">Funktioner, andragradsekvationer, statistik.</span></div>
-      <div class="card"><span class="big">Ma 3–5</span><b>Gymnasiet, fördjupning</b><span class="muted" style="font-size:15px">Derivator, integraler, trigonometri, komplexa tal.</span></div>
-      <div class="card"><span class="big">Prov</span><b>Inför prov &amp; NP</b><span class="muted" style="font-size:15px">Repetition, gamla prov och strategi för provdagen.</span></div>
-    </div>
-  </div>
-
-  <div class="wrap" style="padding-top:40px;padding-bottom:88px" data-lektion>
-    <div class="steps">
-      <h2>Så går det till</h2>
-      <div class="grid" style="gap:28px;grid-template-columns:repeat(auto-fit,minmax(220px,1fr))">
-        <div class="step"><span class="n">01</span><b>Gratis introlektion</b><span>Vi lär känna varandra och tar reda på var du är och hur du lär dig bäst.</span></div>
-        <div class="step"><span class="n">02</span><b>En plan för dig</b><span>Utifrån det gör jag upplägget – vad vi börjar med och hur ofta vi ses.</span></div>
-        <div class="step"><span class="n">03</span><b>Vi räknar tillsammans</b><span>Digitalt eller på plats i Göteborg. Du bokar själv nästa tid i kalendern.</span></div>
-      </div>
-    </div>
-  </div>
+  </section>
 </div>
 
 <!-- PLUGGA -->
@@ -295,49 +189,26 @@ footer a{color:var(--muted)}
   <div id="plugga-root"></div>
 </div>
 
-<!-- OM MIG -->
-<div class="view" id="v-om">
-  <section>
-    <div class="wrap row" style="align-items:flex-start">
-      <div class="" style="flex:1 1 320px;min-width:0;display:flex;flex-direction:column;gap:24px">
-        <span class="eyebrow">Om mig</span>
-        <h1 style="font-size:2.8rem">Jag förklarar<br>tills det klickar.</h1>
-        <div class="quote">
-          <span class="q">”Matte är inte din fiende.”</span>
-          <div class="meta"><span>Teknisk matematik, Chalmers</span><span>Naturvetenskap, Norra Real</span><span>Handledare sedan hösten 2024</span></div>
-        </div>
-      </div>
-      <div class="prose" style="flex:2 1 480px;min-width:0;padding-top:44px">
-        <p>Jag gick naturvetenskapsprogrammet på Norra Real i Stockholm och läser nu civilingenjörsprogrammet Teknisk matematik på Chalmers. Jag har undervisat i matematik privat sedan hösten 2024. Jag vet hur det är att sitta med en uppgift som inte vill lösa sig – och hur skönt det är när det plötsligt klickar.</p>
-        <p data-lektion>På lektionerna utgår vi från det du jobbar med just nu: läxor, ett kommande prov eller ett område som känns rörigt. Målet är att du ska förstå varför metoden fungerar, inte bara hur den ser ut.</p>
-        <p>Jag älskar att räkna matte och vill att DU också ska kunna känna att matte inte är din fiende.</p>
-        <div style="padding-top:8px" data-lektion><a class="btn btn-p" href="#intro">Träffa mig gratis</a></div>
-        <div style="padding-top:8px" data-utan-lektion><a class="btn btn-p" href="#plugga">Börja plugga</a></div>
-      </div>
-    </div>
-  </section>
-</div>
-
 <!-- INTROLEKTION -->
 <div class="view" id="v-intro" data-lektion>
   <section>
-    <div class="wrap row" style="align-items:flex-start">
-      <div class="" style="flex:999 1 520px;min-width:0;display:flex;flex-direction:column;gap:22px">
-        <span class="pill" style="background:#E6F4EA;color:#1D5A26;font-size:14px;padding:7px 12px">Gratis · 30 minuter · ingen bindning</span>
-        <h1 style="font-size:3rem">Låt oss lära<br>känna varandra.</h1>
+    <div class="wrap tvadel">
+      <div class="stapel" style="flex:999 1 520px;min-width:0">
+        <span class="pill">Gratis · 30 minuter · ingen bindning</span>
+        <h1>Låt oss lära känna varandra.</h1>
         <p class="lead" style="max-width:600px">Innan vi börjar räkna på riktigt vill jag veta vem du är, var du befinner dig i matten och hur du lär dig bäst. Då kan varje lektion efteråt läggas upp precis för dig.</p>
         <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px;padding-top:6px">
-          <div class="card" style="padding:20px"><b>Var är du nu?</b><span class="muted" style="font-size:15px">Kurs, betyg du siktar på och vad som känns svårast just nu.</span></div>
-          <div class="card" style="padding:20px"><b>Hur lär du dig bäst?</b><span class="muted" style="font-size:15px">Bilder, exempel, egna försök först – vi testar och ser vad som funkar.</span></div>
-          <div class="card" style="padding:20px"><b>Några uppgifter ihop</b><span class="muted" style="font-size:15px">Lugnt och utan press, så att jag ser hur du tänker.</span></div>
-          <div class="card" style="padding:20px"><b>En plan framåt</b><span class="muted" style="font-size:15px">Du får ett förslag på upplägg – och bestämmer själv om du vill fortsätta.</span></div>
+          <div class="card"><b>Var är du nu?</b><span class="muted" style="font-size:15px">Kurs, betyg du siktar på och vad som känns svårast just nu.</span></div>
+          <div class="card"><b>Hur lär du dig bäst?</b><span class="muted" style="font-size:15px">Bilder, exempel, egna försök först – vi testar och ser vad som funkar.</span></div>
+          <div class="card"><b>Några uppgifter ihop</b><span class="muted" style="font-size:15px">Lugnt och utan press, så att jag ser hur du tänker.</span></div>
+          <div class="card"><b>En plan framåt</b><span class="muted" style="font-size:15px">Du får ett förslag på upplägg – och bestämmer själv om du vill fortsätta.</span></div>
         </div>
       </div>
       <aside class="aside">
         <span class="display" style="font-size:22px">Boka introlektion</span>
         <div class="kv"><span>Längd</span><span>30 min</span></div>
         <div class="kv"><span>Pris</span><span>0 kr</span></div>
-        <div class="kv" style="border-bottom:1px solid var(--line);padding-bottom:16px"><span>Var</span><span>Google Meet eller Göteborg</span></div>
+        <div class="kv" style="border-bottom:1px solid var(--linje);padding-bottom:16px"><span>Var</span><span>Google Meet eller Göteborg</span></div>
         <span class="muted" style="font-size:14px">På plats utanför centrala Göteborg tillkommer reseavgift, 70 kr inom Storgöteborg.</span>
         <a class="btn btn-p btn-block" href="https://calendar.app.google/rZuH5xMf2R5YRBeV6" target="_blank" rel="noopener">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 11h18"/></svg>
@@ -353,9 +224,9 @@ footer a{color:var(--muted)}
 <div class="view" id="v-priser" data-lektion>
   <section>
     <div class="wrap" style="display:flex;flex-direction:column;gap:32px">
-      <div style="display:flex;flex-direction:column;gap:10px"><span class="eyebrow">Priser</span><h1 style="font-size:2.8rem">Enkelt och utan bindning</h1></div>
+      <div style="display:flex;flex-direction:column;gap:10px"><h1>Enkelt och utan bindning</h1></div>
       <div class="grid lk-prices" id="lektion-paket">
-        <div class="card" style="padding:28px;gap:10px"><b style="font-size:18px">Introlektion</b><span class="price">Gratis</span><span class="muted" style="font-size:15px">30 minuter – vi lär känna varandra</span><a class="btn btn-g btn-sm" href="#intro" style="align-self:flex-start;margin-top:auto">Boka gratis</a></div>
+        <div class="card"><b style="font-size:18px">Introlektion</b><span class="price">Gratis</span><span class="muted" style="font-size:15px">30 minuter – vi lär känna varandra</span><a class="btn btn-g btn-sm" href="#intro" style="align-self:flex-start;margin-top:auto">Boka gratis</a></div>
       </div>
       <p class="lk-villkor">Paketen gäller i 12 månader från köp. Fri ombokning fram till 24 timmar före lektion. 14 dagars ångerrätt på oanvända lektioner; vid senare avbrott återbetalas oanvända lektioner med avdrag för genomförda lektioner till styckpris (370 kr).</p>
       <p class="muted">Lektioner på plats i centrala Göteborg kostar samma som digitalt. I övriga Storgöteborg tillkommer en reseavgift på 70 kr per lektion, längre bort efter överenskommelse, som betalas separat. Du betalar direkt här när du bokar, eller med Swish efter lektionen som förut. Avbokning senast 24 timmar innan är kostnadsfri – <a href="#boka">se avbokningsregler</a>.</p>
@@ -371,9 +242,9 @@ footer a{color:var(--muted)}
 <!-- FRÅGOR -->
 <div class="view" id="v-fragor" data-lektion>
   <section>
-    <div class="wrap" style="max-width:860px;display:flex;flex-direction:column;gap:16px">
-      <h1 style="font-size:2.8rem;margin-bottom:12px">Vanliga frågor</h1>
-      <div class="" style="display:flex;flex-direction:column;gap:14px">
+    <div class="wrap stapel">
+      <h1>Vanliga frågor</h1>
+      <div class="stapel" style="gap:12px">
         <details><summary>Vad händer på introlektionen?</summary><p>Vi pratar om var du är i matten och hur du lär dig bäst, räknar några uppgifter tillsammans och gör en plan. Helt utan krav på att boka fler lektioner.</p></details>
         <details><summary>Hur fungerar digitala lektioner?</summary><p>Vi ses via Google Meet – länken kommer automatiskt i bokningsbekräftelsen. Du behöver bara en dator eller surfplatta.</p></details>
         <details><summary>Kan vi ses på plats?</summary><p>Ja, i Göteborg. Sms:a <a href="sms:+46704430686">070-443 06 86</a> eller mejla <a href="mailto:simon.segerstedt2@gmail.com">simon.segerstedt2@gmail.com</a> så bestämmer vi tid och plats.</p></details>
@@ -391,26 +262,26 @@ footer a{color:var(--muted)}
   <section>
     <div class="wrap" style="display:flex;flex-direction:column;gap:32px">
       <div style="display:flex;flex-direction:column;gap:10px">
-        <span class="eyebrow">Boka</span>
-        <h1 style="font-size:2.8rem">Välj vad du vill boka</h1>
+        
+        <h1>Välj vad du vill boka</h1>
         <p class="muted" style="font-size:1.05rem">Digitala lektioner bokar du direkt i min kalender. Vill du ses på plats i Göteborg? Sms:a eller mejla mig, så bestämmer vi tid och plats.</p>
       </div>
       <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:18px">
-        <div class="card hl" style="padding:29px;gap:12px">
-          <span class="pill" style="background:#E6F4EA;color:#1D5A26">Ny elev? Börja här</span>
+        <div class="card hl">
+          <span class="pill">Ny elev? Börja här</span>
           <span class="display" style="font-size:26px">Gratis introlektion</span>
           <span class="muted">30 minuter via Google Meet. Vi lär känna varandra och gör en plan för dig.</span>
           <a class="btn btn-p btn-block" style="margin-top:auto" href="https://calendar.app.google/rZuH5xMf2R5YRBeV6" target="_blank" rel="noopener">Välj tid</a>
         </div>
-        <div class="card" style="padding:30px;gap:12px">
-          <span class="pill" style="background:#F0F0EA;color:#3B3F48">Redan elev</span>
+        <div class="card">
+          <span class="pill">Redan elev</span>
           <span class="display" style="font-size:26px">Lektion · 60 min</span>
           <span class="muted">Köp en lektion eller ett paket och betala direkt, så hör jag av mig inom 24 timmar och vi bestämmer tid. Du kan också välja en tid i kalendern och betala med Swish efteråt.</span>
           <a class="btn btn-p btn-block" style="margin-top:auto" href="#priser">Se paket och betala</a>
           <a class="btn btn-g btn-block" href="https://calendar.app.google/rZuH5xMf2R5YRBeV6" target="_blank" rel="noopener">Välj tid i kalendern</a>
         </div>
-        <div class="card" style="padding:30px;gap:12px">
-          <span class="pill" style="background:#FFF1E6;color:#8A3B00">På plats</span>
+        <div class="card">
+          <span class="pill">På plats</span>
           <span class="display" style="font-size:26px">Lektion i Göteborg</span>
           <span class="muted">Hör av dig så bestämmer vi tid och plats tillsammans. I centrala Göteborg gäller samma priser som digitalt. I övriga Storgöteborg tillkommer 70 kr i reseavgift per lektion, längre bort efter överenskommelse. Introlektionen är gratis även här, men reseavgiften gäller då också.</span>
           <a class="btn btn-p btn-block" style="margin-top:8px" href="sms:+46704430686"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>Sms:a 070-443 06 86</a>
@@ -418,9 +289,9 @@ footer a{color:var(--muted)}
         </div>
       </div>
 
-      <div class="card" style="padding:28px;gap:14px;background:#FFFFFF">
+      <div class="card">
         <span class="display" style="font-size:22px">Avbokningsregler</span>
-        <ul style="margin:0;padding-left:20px;display:flex;flex-direction:column;gap:8px;color:var(--ink2);line-height:1.6">
+        <ul class="regler">
           <li>Avbokning senast <b>24 timmar</b> innan lektionen är kostnadsfri.</li>
           <li>Vid senare avbokning eller utebliven närvaro tar jag <b>halva priset</b>.</li>
           <li>Vid sjukdom räcker det att du hör av dig senast <b>kl. 10 samma dag</b>, så kostar det inget.</li>
@@ -441,47 +312,28 @@ footer a{color:var(--muted)}
   </div>
 </footer>
 
-<script defer src="vendor/gsap.min.js"></script>
-<script defer src="vendor/lenis.min.js"></script>
 <script defer src="plugga/katex/katex.min.js"></script>
 <script defer src="plugga/katalog.js"></script>
 <script defer src="plugga/konto.js"></script>
+<script defer src="plugga/linjelabb.js"></script>
 <script defer src="plugga/plugga.js"></script>
+<script defer src="hem.js"></script>
 <script defer src="lektion.js"></script>
 <script>
 document.addEventListener('DOMContentLoaded', function () {
-  var views = ['hem', 'plugga', 'om', 'intro', 'priser', 'fragor', 'boka', 'lektion'];
+  var views = ['hem', 'plugga', 'intro', 'priser', 'fragor', 'boka', 'lektion'];
   var lektionsVyer = ['intro', 'priser', 'fragor', 'boka', 'lektion'];
-  var baseTitle = document.title;
-  var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  var gs = !reduce && window.gsap ? window.gsap : null;
-  // Mjuk scroll (Lenis). Av om användaren har bett om mindre rörelse.
-  var lenis = null;
-  if (!reduce && window.Lenis) {
-    try { lenis = new Lenis({ autoRaf: true, lerp: 0.12, wheelMultiplier: 1 }); } catch (e) { lenis = null; }
-  }
+  var baseTitle = document.title, forsta = true;
+  var reduce = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
   window.SC = {
-    scrollTop: function () { if (lenis) lenis.scrollTo(0, { immediate: true, force: true }); else { try { window.scrollTo(0, 0); } catch (e) {} } },
-    scrollToEl: function (el, offset) {
-      if (!el) return;
-      if (lenis) lenis.scrollTo(el, { offset: 0, duration: 1.1 }); // scroll-margin-top på målet ger avståndet till menyn
-      else el.scrollIntoView({ block: 'start' });
-    }
+    scrollTop: function () { try { window.scrollTo(0, 0); } catch (e) {} },
+    // scroll-padding-top på <html> ger avståndet till menyn
+    scrollToEl: function (el, direkt) { if (el) el.scrollIntoView({ block: 'start', behavior: direkt || reduce.matches ? 'auto' : 'smooth' }); }
   };
-  var entered = false;
-  function enterHero() {
-    if (entered || !gs) return;
-    entered = true;
-    var main = document.querySelector('[data-enter]'), side = document.querySelector('[data-enter-side]');
-    if (!main) return;
-    var tl = gs.timeline({ defaults: { ease: 'power3.out' } });
-    // bara rörelse, ingen toning: texten syns direkt (bättre LCP), och glider lätt på plats
-    tl.from(main.children, { y: 20, duration: 0.7, stagger: 0.07, clearProps: 'transform' });
-    if (side) tl.from(side, { y: 24, opacity: 0, duration: 0.8, clearProps: 'transform,opacity' }, 0.2);
-  }
   function show() {
-    var parts = decodeURIComponent((location.hash || '').replace('#', '')).split('/');
-    var h = parts[0];
+    var hash = (location.hash || '').replace('#', ''), parts;
+    try { parts = decodeURIComponent(hash).split('/'); } catch (e) { parts = hash.split('/'); }
+    var h = parts[0], om = h === 'om';   // Om mig är ett kapitel på startsidan, men #om fungerar som förut
     if (views.indexOf(h) === -1) h = 'hem';
     // Lektionerna avstängda (lib/installningar.js): lektionssidorna går till startsidan. Tack-sidan efter en
     // Stripe-betalning som redan var på väg finns kvar.
@@ -492,25 +344,27 @@ document.addEventListener('DOMContentLoaded', function () {
     if (h === 'plugga' && window.Plugga) Plugga.render(parts.slice(1));
     else if (h === 'lektion' && window.Lektion) Lektion.render(parts.slice(1));
     else document.title = baseTitle;
+    var bytt = false;
     views.forEach(function (v) {
-      var el = document.getElementById('v-' + v);
-      if (v === h) {
-        var was = el.classList.contains('active');
-        el.classList.add('active');
-        if (!was && gs && v !== 'hem') gs.fromTo(el, { opacity: 0 }, { opacity: 1, duration: 0.35, ease: 'power1.out', clearProps: 'opacity' });
-      } else {
-        el.classList.remove('active');
-      }
+      var el = document.getElementById('v-' + v), on = v === h;
+      if (on && !el.classList.contains('active')) { bytt = true; if (!forsta) el.classList.add('byter'); }
+      el.classList.toggle('active', on);
+      if (!on) el.classList.remove('byter');
     });
-    // Priser, Frågor, Boka och Introlektion hör ihop under "Priser & boka"; Mina framsteg har egen markering
-    var navKey = h === 'plugga' && (parts[1] === 'framsteg' || parts[1] === 'konto') ? parts[1] : ({ fragor: 'priser', boka: 'priser', intro: 'priser', lektion: 'priser' }[h] || h);
+    // Priser, Frågor, Boka och Introlektion hör ihop under "Priser & boka"; nivåtest, framsteg och konto har egen markering
+    var navKey = om ? 'om' : h === 'plugga' && ['nivatest', 'framsteg', 'konto'].indexOf(parts[1]) !== -1 ? parts[1] : ({ fragor: 'priser', boka: 'priser', intro: 'priser', lektion: 'priser' }[h] || h);
     document.querySelectorAll('[data-view]').forEach(function (a) {
       var on = a.getAttribute('data-view') === navKey;
       a.classList.toggle('on', on);
       if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
     });
-    window.SC.scrollTop();
-    if (h === 'hem') enterHero();
+    if (h === 'hem' && window.Hem) Hem.visa();
+    if (om) {
+      var kap = document.getElementById('om');
+      window.SC.scrollToEl(kap, bytt);
+      kap.focus({ preventScroll: true });
+    } else window.SC.scrollTop();
+    forsta = false;
   }
   window.addEventListener('hashchange', show);
   show();

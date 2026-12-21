@@ -6,10 +6,11 @@ Rör aldrig `main` och slå inte ihop något förrän Simon säger att hela uppg
 
 ## Tech-stack
 - Frontend: ren HTML/CSS/JS (ES5, IIFE:er) i `public/`. Backend: Vercel Functions (Node, CommonJS) i `api/`. Beroenden: supabase-js, stripe.
-- Supabase Auth (e-post + Google, PKCE) + Postgres med RLS. Stripe Checkout, Resend (mejl), Vercel Cron. KaTeX/GSAP/Lenis i `public/`.
+- Supabase Auth (e-post + Google, PKCE) + Postgres med RLS. Stripe Checkout, Resend (mejl), Vercel Cron. KaTeX i `public/` (vanlig scroll, inget animationsbibliotek).
 
 ## Filer
-- `public/index.html` (vyer, CSS, router `show()`), `plugga/plugga.js` (Plugga, betalvägg, `#plugga/kop|tack`, banderoll, konto), `konto.js`.
+- `public/index.html` (vyer, router `show()`; `#om` är ett kapitel på startsidan), `tavla.css` (designsystem: krittavlan), `hem.js` (startsidan), `plugga/plugga.js` (Plugga, betalvägg, `#plugga/kop|tack`, banderoll, konto), `konto.js`.
+- `public/plugga/linjelabb.js` – reglage för k och m i teorin. Platsen markeras med `<div class="pl-lab" data-lab="linje">` i `lib/innehall/ak9.js`.
 - `public/lektion.js` – betalda privatlektioner: paketkort på Priser, formulär `#lektion/<paket>`, tack `#lektion/tack`.
 - `public/plugga/katalog.js` BYGGS (gitignorerad) av `scripts/bygg-katalog.js`: kurser + teori, inga uppgifter.
 - `lib/innehall/*.js` – generatorer, BARA på servern (`lib/innehall.js`, `motor.js`, `gratis.js`). `lib/auth.js`, `pass.js`, `http.js`.
