@@ -54,7 +54,7 @@ h1.krita,h2.krita{padding-bottom:.18em;margin-bottom:-.18em} /* annars klipper m
 header{position:sticky;top:0;z-index:10;background:var(--kol);border-bottom:1px solid var(--linje)}
 .bar{display:flex;align-items:center;gap:8px 24px;min-height:var(--meny)}
 .logo{display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--krita);min-height:44px;margin-right:8px}
-.logo svg{flex:none}
+.logo img{flex:none}
 .logo span{font-family:var(--tavla);font-weight:500;font-size:22px;letter-spacing:-.01em}
 .logo:hover{color:var(--krita)}
 nav{display:flex;align-items:center}
