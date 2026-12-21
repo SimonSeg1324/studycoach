@@ -1,18 +1,19 @@
 # Studycoach
 
-Studycoach is a freemium study platform for Swedish upper-secondary and lower-secondary mathematics, from year 7 to Matematik 5, with paid private tutoring on top. Students read theory and practise on **procedurally generated tasks that are graded instantly**, at three difficulty levels that mirror the Swedish grading scale (E, C and A).
+Studycoach is a study platform for Swedish lower-secondary and upper-secondary mathematics, from year 7 to Matematik 5. **All study features are currently free.** A complete freemium system (Stripe Checkout, webhooks, premium access and lesson booking) is implemented and tested in Stripe test mode, but switched off in production. Students read theory and practise on **procedurally generated tasks that are graded instantly**, at three difficulty levels that mirror the Swedish grading scale (E, C and A).
 
 - **Live site (this branch, Vercel):** https://studycoachsimon.se (also reachable at https://studycoach-self.vercel.app)
 - **Original static site (`main`):** https://simonseg1324.github.io/studycoach/
 - **Scope:** 8 courses, 97 moments, 97 theory sections. Every moment has E, C and A generators.
 
-> This README describes the `feat/saas-upgrade` branch. Payments run in Stripe test mode until live keys are added.
+> This README describes the `feat/saas-upgrade` branch. Feature modes and how to switch them are described in [`AKTIVERING.md`](AKTIVERING.md) (in Swedish).
 
 ## Highlights
 
 - **Parametric task generation** with grade-level (E/C/A) generators, validated by a 300-run-per-generator test suite.
 - **Server-side content.** Generators never reach the browser, so the paid material cannot be read from the page source.
 - **KaTeX** for all mathematical typesetting, self-hosted.
+- **Server-enforced feature modes** (`GRATISLAGE`, `BETALNINGAR_PA`, `LEKTIONER_PA`) with fail-safe defaults: a missing or misspelled value, or a Stripe key on its own, can never open payments.
 - **Diagnostic placement test** that is free and needs no account.
 - **Serverless full-stack** on Vercel Functions with Supabase Auth and PostgreSQL (Row Level Security).
 - **Stripe webhooks** as the only path to premium access and to paid lesson bookings.
@@ -77,7 +78,9 @@ Design decisions:
 - **Reads go straight from the browser under Row Level Security.** A student can only select their own rows, so "My progress" needs no endpoint.
 - **Writes go through SQL functions** called with the service role: `record_progress()` (locks the profile row, computes the streak in Swedish time and upserts progress in one transaction), `redeem_student_code()` (row lock, checks for active, used and already redeemed codes) and `grant_premium()`. There are no write policies, so a student cannot set their own premium flag.
 
-### Payments with Stripe
+### Payments with Stripe (switched off in production)
+
+Every payment goes through one guarded function. Unless payments are explicitly enabled with a matching key type and webhook secret, the checkout routes answer 403 before touching auth, the database or Stripe. Test-mode events are ignored against production data, while genuine live events are still accepted when new purchases are closed.
 
 - `POST /api/create-checkout` creates a Checkout Session for the 149 SEK study pass. It does **not** grant access.
 - `POST /api/stripe-webhook` verifies the signature against the **raw request body**, then acts on `checkout.session.completed` and `checkout.session.async_payment_succeeded` only when the payment status is `paid`. It branches on `metadata.type`:
@@ -115,7 +118,8 @@ Requires Node 20 or later.
 ```bash
 npm install
 # Option A: run entirely offline with an in-memory database and a fake Stripe
-STUDYCOACH_FAKE_DB=1 STUDYCOACH_FAKE_STRIPE=1 node scripts/dev.js   # http://localhost:3000
+STUDYCOACH_FAKE_DB=1 node scripts/dev.js   # http://localhost:3000, free mode
+#   add GRATISLAGE=false BETALNINGAR_PA=true LEKTIONER_PA=true STUDYCOACH_FAKE_STRIPE=1 for the paid mode
 # Option B: real services; copy .env.example to .env.local and fill it in
 node scripts/dev.js
 ```
@@ -128,6 +132,7 @@ Set these in Vercel (Production). Never commit real values.
 
 | Variable | Purpose |
 |---|---|
+| `GRATISLAGE`, `BETALNINGAR_PA`, `LEKTIONER_PA`, `STRIPE_LAGE` | Feature modes (default: free, no payments, no lessons) |
 | `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` | Supabase access |
 | `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` | Checkout and webhook verification |
 | `RESEND_API_KEY`, `RESEND_FROM` | Email (a verified domain is needed for customer email) |
@@ -151,10 +156,14 @@ CI (`.github/workflows/test.yml`) runs the same command on every push and pull r
 | `plugga.test.js` | Runs every generator 300 times: the key passes the grader, wrong answers fail, all TeX renders in KaTeX, tasks survive JSON, each level has at least four distinct question forms, diagnostic selection. |
 | `teori.test.js` | Theory renders and has balanced HTML. |
 | `api.test.js` | Every route and its 400/401/403/404 paths, free versus locked moments, code redemption, streaks, and the real Supabase calls. |
+| `lagen.test.js` | Feature modes: fail-safe parsing, every purchase attempt blocked, all content open without an account, premium data untouched, A-B-C-A switching. |
+| `vercel-webhook.test.js` | The webhook behind a copy of Vercel's body-parsing helpers. |
 | `betalning.test.js` | Checkout parameters, webhook with a genuine Stripe signature (bad signature, duplicates, unpaid, other product, database error), cron windows and flags. |
 | `lektioner.test.js` | Form rules, prices, guest and signed-in checkout, lesson webhook and email failures. |
 | `konto.test.js` | Detection of an already registered email at sign-up. |
 | `db.test.js` | The migrations against real Postgres: RLS, streaks, code redemption, `grant_premium`, cascading deletes. Runs when `PGHOST` is set. |
+
+`npm run test:e2e` drives a real Chrome through the whole student journey against a mock Supabase (not part of CI).
 
 The generator tests verify that an answer key agrees with the grader, not that the key is mathematically right, so new generators should also be read by hand.
 
@@ -166,6 +175,7 @@ The generator tests verify that an answer key agrees with the grader, not that t
 
 ## Further documentation
 
+- [`AKTIVERING.md`](AKTIVERING.md) – feature modes, reactivation and safe rollback (in Swedish).
 - [`ARCHITECTURE.md`](ARCHITECTURE.md) – detailed design notes (in Swedish).
 - [`CLAUDE.md`](CLAUDE.md) – project conventions and API summary for AI-assisted development.
 

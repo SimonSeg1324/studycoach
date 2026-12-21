@@ -29,7 +29,12 @@ lektion.js   paket, bokningsformulär ────► POST /api/create-lesson-ch
                                                                                   redeem_student_code
 ```
 
-**Freemium:** nivåtestet och ett introduktionsmoment per kurs (`lib/gratis.js`) är gratis utan inloggning. Övriga
+**Lägen:** sidan körs just nu i gratisläget. `lib/installningar.js` tolkar `GRATISLAGE`, `BETALNINGAR_PA` och `LEKTIONER_PA` (säkra
+standardvärden) och är den enda källan för API:t, byggfilen `public/installningar.js` och `/api/config`. Studierätten är
+`gratisläge || gratis moment || giltigt pass` (`harStudieatkomst` i `lib/pass.js`) och räknas ut vid varje anrop. Betalningsstatusen i
+databasen ändras aldrig av läget. Alla lägen, spärren och hur man byter: `AKTIVERING.md`.
+
+**Freemium (när gratisläget är av):** nivåtestet och ett introduktionsmoment per kurs (`lib/gratis.js`) är gratis utan inloggning. Övriga
 moment kräver ett aktivt pass: `has_premium = true` och `premium_expires_at > now()`. Teorin är fri att läsa.
 
 ## Tekniska val
@@ -62,7 +67,7 @@ moment kräver ett aktivt pass: `has_premium = true` och `premium_expires_at > n
 - `lib/innehall/*.js` – kursinnehållet. Körs i en `vm`-sandlåda av `lib/innehall.js`, som också bygger katalogen,
   skapar uppgifter (`nyUppgift`, aldrig samma mall igen förrän alla använts) och nivåtest (`nivatest`).
 - `lib/auth.js` – verifierar JWT:n hos Supabase Auth, hämtar profilen och avgör om passet gäller (`lib/pass.js`).
-- `lib/betalning.js` – Stripe-sessionens parametrar och webhook-logiken (bara `paid` och vår produkt ger pass).
+- `lib/betalning.js` – `skapaSession()` (enda vägen till Stripe Checkout, med spärren), Stripe-sessionens parametrar och webhook-logiken (bara `paid` och vår produkt ger pass).
   `lib/epost.js` – påminnelsemejlet och Resend-anropet. `lib/site.js` – sidans adress för länkar.
 - `lib/db.js` – Supabase med `service_role`, eller en låtsasdatabas i minnet för lokal utveckling och tester
   (`STUDYCOACH_FAKE_DB=1`, går inte att slå på på Vercel).
@@ -76,7 +81,7 @@ moment kräver ett aktivt pass: `has_premium = true` och `premium_expires_at > n
   +3 månader på det längsta av nu och nuvarande slutdatum, nollställer `renewal_reminder_sent`.
 - `redeem_student_code()` – låser kodraden (`for update`), kontrollerar aktiv/förbrukad/redan inlöst, räknar upp och ger pass.
 
-## Flöde: en låst uppgift
+## Flöde: en låst uppgift (gratisläget av; på hoppar man direkt till steg 3 utan JWT)
 
 1. `#plugga/ak9/geometri/pythagoras` → `viewMoment()` → momentet är inte gratis → `Konto.session()` + `Konto.profil()`.
 2. Inget pass: betalväggen (paketets innehåll, logga in, intresseanmälan, elevkod). Pass: nivåväljare och övningskort.
@@ -108,6 +113,9 @@ moment kräver ett aktivt pass: `has_premium = true` och `premium_expires_at > n
   den riktiga Supabase-kopplingen gör rätt anrop mot Auth och PostgREST.
 - `tests/betalning.test.js` – checkout-parametrar, webhook med riktig Stripe-signatur (fel signatur, dubbletter, unpaid,
   annan produkt, databasfel → 500), förhandsvisning utan facit, cron (hemlighet, 7-dagarsfönster, flaggor, Resend-fel).
+- `tests/lagen.test.js` – tolkning av variablerna, spärren, köpförsök från alla användartyper, allt innehåll öppet utan konto, premium
+  orört, pausade mejl, testhändelser och byte A-B-C-A. `tests/vercel-webhook.test.js` – webhooken bakom en kopia av Vercels helpers.
+- `tests/e2e/elevresan.js` (`npm run test:e2e`, inte i CI) – Chrome i fem bredder, registrering, nivåtest, statistik, två webbläsare, läge C.
 - `tests/lektioner.test.js` – formulärregler, priser (inkl. `LEKTION_PRISER`), checkout som gäst/inloggad, webhook för lektioner
   (mejl, dubbletter, 403/500 från Resend), lesson-status utan persondata och att passet fortfarande fungerar.
 - `tests/db.test.js` – migrationen mot en riktig Postgres 16: RLS (elev ser bara sig själv, kan inte ge sig premium),
@@ -116,7 +124,7 @@ moment kräver ett aktivt pass: `has_premium = true` och `premium_expires_at > n
 
 ## Begränsningar och nästa steg
 
-- Betalning kräver att Simon lägger in Stripe-, Resend- och Cron-variablerna (se CLAUDE.md) och kör migrationen `…betalningar.sql`. Utan `STRIPE_SECRET_KEY` visas "Köp öppnar snart" och intresseanmälan.
+- Betalning kräver läge B eller C (`AKTIVERING.md`), att Simon lägger in Stripe-, Resend- och Cron-variablerna (se CLAUDE.md) och kör migrationen `…betalningar.sql`. I premiumläget utan påslagna betalningar visas "Köp öppnar snart" och intresseanmälan.
 - Resends gratisplan får utan egen verifierad domän bara mejla kontoägaren: påminnelsemejl till elever kräver en domän.
 - Cron på Hobby-planen körs en gång per dygn, någon gång under den timmen.
 - E/C/A finns för alla 97 moment (`lib/innehall/*-niva.js`). Läs exempel för hand när du lägger till nya: testerna kontrollerar bara facit mot sig självt.
