@@ -203,6 +203,8 @@ const LEKTION = { paket: 'single', namn: 'Test Testsson', epost: 'test@exempel.s
   try {
     ok('bygg A', bygg(A) === '100', bygg(A)); ok('bygg utan variabler', bygg({}) === '100'); ok('bygg ogiltigt', bygg({ GRATISLAGE: 'nej', BETALNINGAR_PA: 'ja', LEKTIONER_PA: 'ja' }) === '100');
     ok('bygg B', bygg(B) === '010premiumlage', bygg(B)); ok('bygg C', bygg(C) === '011premiumlage,lektioner-pa', bygg(C));
+    const google = env => { bygg(env); return /GOOGLE_PA = true/.test(fs.readFileSync(fil, 'utf8')); };
+    ok('Google-knappen är dold utan variabel och vid felstavning', !google({}) && !google({ GOOGLE_INLOGGNING: 'ja' }) && google({ GOOGLE_INLOGGNING: 'true' }));
   } finally { bygg({}); }   // lämna läge A efter testet
 
   if (errors) { console.log(errors + ' fel.'); process.exit(1); }

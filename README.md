@@ -62,7 +62,7 @@ All maths is TeX, rendered client-side by a self-hosted KaTeX build in `public/p
 
 ### Authentication and database
 
-Supabase Auth handles email/password and Google sign-in (PKCE). Postgres holds:
+Supabase Auth handles email/password sign-in. Google sign-in (PKCE) is implemented but hidden until it is configured. Postgres holds:
 
 | Table | Purpose |
 |---|---|
@@ -133,6 +133,7 @@ Set these in Vercel (Production). Never commit real values.
 | Variable | Purpose |
 |---|---|
 | `GRATISLAGE`, `BETALNINGAR_PA`, `LEKTIONER_PA`, `STRIPE_LAGE` | Feature modes (default: free, no payments, no lessons) |
+| `GOOGLE_INLOGGNING` | Shows the Google sign-in button (default: hidden) |
 | `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` | Supabase access |
 | `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` | Checkout and webhook verification |
 | `RESEND_API_KEY`, `RESEND_FROM` | Email (a verified domain is needed for customer email) |
@@ -175,6 +176,7 @@ The generator tests verify that an answer key agrees with the grader, not that t
 
 ## Further documentation
 
+- [`GOOGLE-INLOGGNING.md`](GOOGLE-INLOGGNING.md) – Google sign-in: setup, account linking and privacy (in Swedish).
 - [`AKTIVERING.md`](AKTIVERING.md) – feature modes, reactivation and safe rollback (in Swedish).
 - [`ARCHITECTURE.md`](ARCHITECTURE.md) – detailed design notes (in Swedish).
 - [`CLAUDE.md`](CLAUDE.md) – project conventions and API summary for AI-assisted development.

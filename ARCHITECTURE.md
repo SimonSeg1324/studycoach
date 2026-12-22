@@ -56,6 +56,7 @@ moment kräver ett aktivt pass: `has_premium = true` och `premium_expires_at > n
 - `index.html` – alla vyer, designsystemet (CSS-variabler) och routern `show()`, som skickar `#plugga/...` till `Plugga.render()`.
 - `plugga/plugga.js` – vyer (start, kurs, område, moment, teori, nivåtest, Mina framsteg, konto), övningskortet,
   betalväggen och rättningen (`parse()`/`check()`). Hämtar uppgifter från API:t och förhämtar nästa uppgift.
+- `GOOGLE-INLOGGNING.md` – hur Google-inloggningen slås på, kontolänkning och personuppgifter
 - `plugga/konto.js` – `window.Konto`: Supabase-klienten (PKCE), session, profil, framsteg, inloggning och `Konto.api()`
   som skickar elevens JWT i `Authorization: Bearer`.
 - `plugga/katalog.js` – byggs av `scripts/bygg-katalog.js` (Vercel `buildCommand`): kurser, områden, moment och teori

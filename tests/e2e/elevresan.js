@@ -149,8 +149,50 @@ async function granska(s, namn, { mobil } = {}) {
     ok('annan elev börjar på noll', (await tal(e2))[0] === '0');
     ok('profilen i databasen är orörd av gratisläget', sb.d._profiler[mig].has_premium === false && sb.d._profiler[mig].premium_expires_at === null && Object.keys(sb.d._betalningar).length === 0);
 
+    /* ---------- 3b. Google-inloggningen (låtsas-Google) ---------- */
+    await g.ga(bas + '/#plugga/konto'); await g.vanta('!!document.getElementById("pl-auth-form")');
+    ok('Google-knappen är dold som standard', await g.js('return !document.getElementById("pl-google") && !/google/i.test(document.querySelector(".pl-auth").innerText)'));
+    await srv.stang(); srv = await server(3190, Object.assign({ GOOGLE_INLOGGNING: 'true' }, A));
+    const go = await chrome.session(); await go.bredd(390);
+    const meddelande = () => go.js('return document.querySelector(".pl-auth-msg").innerText');
+    const viaGoogle = async epost => { sb.google.epost = epost; sb.google.fel = null; await go.ga(bas + '/#plugga/konto'); await go.klicka('#pl-google'); await go.vanta('!!document.getElementById("pl-logout")'); };
+    for (const b of [375, 390, 768, 1280, 1440]) { await go.bredd(b); await go.ga(bas + '/#plugga/konto'); await go.vanta('!!document.getElementById("pl-google")'); await granska(go, 'Google-knappen ' + b); await bild(go, 'google-konto-' + b, true); }
+    await go.bredd(390); const antalKonton = () => Object.keys(sb.d._profiler).length; let innan = antalKonton();
+    await viaGoogle('elev@exempel.se');
+    ok('Google med samma e-post: samma konto, ingen dubblett', antalKonton() === innan && (await go.js('return (await Konto.session()).user.id')) === mig);
+    ok('Google: adressen städas', await go.js('return location.search === "" && location.hash === "#plugga/konto"'), await go.js('return location.href'));
+    await go.ga(bas + '/#plugga/framsteg'); await go.vanta('!!document.querySelector(".pl-sum-side")');
+    ok('Google: framstegen från e-postkontot finns', (await tal(go))[0] === '4', await tal(go));
+    ok('Google: PKCE, kontoväljare och rätt retur', (x => x.provider === 'google' && x.prompt === 'select_account' && x.code_challenge_method === 's256' && x.redirect_to === bas + '/')(sb.google.anrop[0]), sb.google.anrop[0]);
+    await go.hash('#plugga/konto'); await go.klicka('#pl-logout'); await go.vanta('!!document.getElementById("pl-google")');
+    await loggaIn(go, bas, 'elev@exempel.se'); ok('e-post och lösenord fungerar fortfarande på samma konto', (await go.js('return (await Konto.session()).user.id')) === mig);
+    await go.klicka('#pl-logout'); await go.vanta('!!document.getElementById("pl-google")');
+    innan = antalKonton(); await viaGoogle('ny-google@exempel.se'); ok('Google med ny e-post: ett nytt konto', antalKonton() === innan + 1);
+    await go.ga(bas + '/#plugga/ak9/funktioner/funktionsvarden'); await losUppgift(go); await vila(200);
+    await go.ga(bas + '/#plugga/konto'); await go.klicka('#pl-logout'); await go.vanta('!!document.getElementById("pl-google")');
+    await viaGoogle('ny-google@exempel.se'); ok('Google igen: inget nytt konto', antalKonton() === innan + 1);
+    await go.ga(bas + '/#plugga/framsteg'); await go.vanta('!!document.querySelector(".pl-sum-side")'); ok('Google: framstegen kvar efter ny inloggning', (await tal(go))[0] === '1');
+    await go.ga(bas + '/#plugga/konto'); await go.klicka('#pl-logout'); await go.vanta('!!document.getElementById("pl-google")');
+    // avbrutet hos Google, gammal mejllänk, okänt fel och en kod som hör till en annan webbläsare
+    sb.google.fel = 'error=access_denied&error_description=<b>elakt</b>'; await go.klicka('#pl-google'); await go.vanta('/avbröts/.test((document.querySelector(".pl-auth-msg") || {}).innerText)');
+    ok('avbruten: adressen städas och texten i adressen visas inte', await go.js('return location.search === "" && location.hash === "#plugga/konto" && !/elakt/.test(document.body.innerText)'));
+    await bild(go, 'google-avbruten-390', true); await go.hash('#plugga'); await go.hash('#plugga/konto'); await go.vanta('!!document.querySelector(".pl-auth-msg")'); ok('felet visas bara en gång', (await meddelande()) === '');
+    for (const [l, m] of [['?error=access_denied&error_code=otp_expired#error=access_denied&error_code=otp_expired', /för gammal/], ['#error=server_error', /gick inte igenom/], ['?code=00000000-0000-0000-0000-000000000000', /automatiskt/], ['?nytt-losenord=1&code=00000000-0000-0000-0000-000000000000', /samma webbläsare/]]) {
+      await go.ga(bas + '/' + l); await go.vanta('!!(document.querySelector(".pl-auth-msg") || {}).innerText'); ok('retur ' + l.slice(0, 40), m.test(await meddelande()) && await go.js('return location.search === "" && location.hash === "#plugga/konto"'), await meddelande());
+    }
+    // redan inloggad elev öppnar en gammal länk: felet får inte dyka upp hos nästa person efter utloggningen
+    await loggaIn(go, bas, 'elev@exempel.se'); await go.ga(bas + '/#error=access_denied&error_code=otp_expired'); await go.klicka('#pl-logout'); await go.vanta('!!document.querySelector(".pl-auth-msg")');
+    ok('gammal länk som inloggad: inget kvarglömt fel', (await meddelande()) === '', await meddelande());
+    // glömt lösenordet: länken i mejlet leder till "Välj nytt lösenord" och det nya lösenordet gäller
+    await go.ga(bas + '/#plugga/konto'); await go.vanta('!!document.getElementById("pl-forgot")'); await go.skriv('#pl-email', 'ny-google@exempel.se'); await go.klicka('#pl-forgot'); await go.vanta('/skickat en länk/.test(document.querySelector(".pl-auth-msg").innerText)');
+    await go.ga(sb.google.mejl); await go.vanta('location.hash === "#plugga/konto/nytt-losenord" && !!document.getElementById("pl-pw")');
+    await go.skriv('#pl-pw', 'losenord-e2e'); await go.klicka('#pl-auth-go'); await go.vanta('!!document.getElementById("pl-logout")'); await go.klicka('#pl-logout'); await go.vanta('!!document.getElementById("pl-google")');
+    await loggaIn(go, bas, 'ny-google@exempel.se'); ok('Google-konto som valt lösenord: samma konto', antalKonton() === innan + 1);
+    go.fel = go.fel.filter(f => !/400/.test(f));   // väntat svar på den ogiltiga koden
+    await srv.stang(); srv = await server(3190, A);
+
     /* ---------- 4. inga externa anrop, inga fel ---------- */
-    for (const [namn, x] of Object.entries({ gäst: g, elev: s, 'elev 2': s2, annan: e2 })) {
+    for (const [namn, x] of Object.entries({ gäst: g, elev: s, 'elev 2': s2, annan: e2, google: go })) {
       const ut = x.anrop.filter(u => !/^\w+ (http:\/\/127\.0\.0\.1:|data:|about:)/.test(u)); ok(namn + ': inga anrop utanför datorn (t.ex. Stripe)', ut.length === 0, ut.slice(0, 5));
       ok(namn + ': inga konsolfel', x.fel.length === 0, x.fel.slice(0, 5));
     }

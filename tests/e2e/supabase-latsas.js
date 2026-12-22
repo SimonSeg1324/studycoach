@@ -10,6 +10,7 @@ function starta(port) {
   const gammal = process.env.STUDYCOACH_FAKE_DB; process.env.STUDYCOACH_FAKE_DB = '1';
   const d = require('../../lib/db').db();
   if (gammal === undefined) delete process.env.STUDYCOACH_FAKE_DB; else process.env.STUDYCOACH_FAKE_DB = gammal;
+  const google = { epost: null, fel: null, anrop: [] }, koder = {};   // google.epost = kontot som är valt hos "Google"
   const konton = {}, tokens = {}, refresh = {}, nekade = [];
   const b64 = o => Buffer.from(JSON.stringify(o)).toString('base64url');
   const anv = k => ({ id: k.id, aud: 'authenticated', role: 'authenticated', email: k.email, identities: [{ id: k.id }], app_metadata: {}, user_metadata: {}, created_at: new Date().toISOString() });
@@ -17,6 +18,11 @@ function starta(port) {
     const exp = Math.floor(Date.now() / 1000) + 3600, t = b64({ alg: 'HS256', typ: 'JWT' }) + '.' + b64({ sub: k.id, exp, role: 'authenticated', n: crypto.randomUUID() }) + '.' + b64('e2e'), r = crypto.randomUUID();
     tokens[t] = k; refresh[r] = k;
     return { access_token: t, token_type: 'bearer', expires_in: 3600, expires_at: exp, refresh_token: r, user: anv(k) };
+  }
+  function nyttKonto(email, password) {
+    const k = konton[email] = { id: crypto.randomUUID(), email, password };
+    d._profiler[k.id] = { id: k.id, email, has_premium: false, premium_expires_at: null, current_streak: 0, last_active_date: null, unlocked_via_code: null, renewal_reminder_sent: false };
+    return k;
   }
   const srv = http.createServer((req, res) => {
     let raw = ''; req.on('data', c => raw += c); req.on('end', async () => {
@@ -27,11 +33,31 @@ function starta(port) {
       if (req.method === 'OPTIONS') return svar(204);
       const t = (req.headers.authorization || '').replace(/^Bearer /, ''), jag = tokens[t], service = t === SERVICE;
       const id = (u.searchParams.get('id') || u.searchParams.get('user_id') || '').replace(/^eq\./, '');
+      // Google: som Supabase länkas identiteten till kontot med samma (bekräftade) e-post, annars skapas ett nytt konto.
+      if (u.pathname === '/auth/v1/authorize') {
+        google.anrop.push(Object.fromEntries(u.searchParams));
+        const till = new URL(u.searchParams.get('redirect_to'));
+        if (google.fel) { till.search = '?' + google.fel; till.hash = google.fel; } else {
+          const k = konton[google.epost] || nyttKonto(google.epost, null), kod = crypto.randomUUID();
+          koder[kod] = { k, utmaning: u.searchParams.get('code_challenge') }; till.searchParams.set('code', kod);
+        }
+        res.setHeader('Location', till.href); return svar(302);
+      }
+      if (u.pathname === '/auth/v1/token' && u.searchParams.get('grant_type') === 'pkce') {
+        const p = koder[b.auth_code]; delete koder[b.auth_code];
+        const ratt = p && crypto.createHash('sha256').update(String(b.code_verifier)).digest('base64url') === p.utmaning;
+        return ratt ? svar(200, session(p.k)) : svar(400, { code: 400, error_code: 'flow_state_not_found', msg: 'invalid flow state' });
+      }
+      // "Glömt lösenordet": mejlet skickas inte, men länken i det sparas så att testet kan öppna den
+      if (u.pathname === '/auth/v1/recover') {
+        const kod = crypto.randomUUID(), till = new URL(u.searchParams.get('redirect_to'));
+        if (konton[b.email]) { koder[kod] = { k: konton[b.email], utmaning: b.code_challenge }; till.searchParams.set('code', kod); google.mejl = till.href; }
+        return svar(200, {});
+      }
+      if (u.pathname === '/auth/v1/user' && req.method === 'PUT') { if (!jag) return svar(403, {}); jag.password = b.password; return svar(200, anv(jag)); }
       if (u.pathname === '/auth/v1/signup') {
         if (konton[b.email]) return svar(422, { code: 422, error_code: 'user_already_exists', msg: 'User already registered' });
-        const k = konton[b.email] = { id: crypto.randomUUID(), email: b.email, password: b.password };
-        d._profiler[k.id] = { id: k.id, email: k.email, has_premium: false, premium_expires_at: null, current_streak: 0, last_active_date: null, unlocked_via_code: null, renewal_reminder_sent: false };
-        return svar(200, session(k));
+        return svar(200, session(nyttKonto(b.email, b.password)));
       }
       if (u.pathname === '/auth/v1/token') {
         const k = u.searchParams.get('grant_type') === 'refresh_token' ? refresh[b.refresh_token] : konton[b.email] && konton[b.email].password === b.password && konton[b.email];
@@ -54,6 +80,6 @@ function starta(port) {
       svar(404, { message: 'okänd' });
     });
   });
-  return new Promise(ok => srv.listen(port, '127.0.0.1', () => ok({ srv, d, konton, nekade })));
+  return new Promise(ok => srv.listen(port, '127.0.0.1', () => ok({ srv, d, konton, nekade, google })));
 }
 module.exports = { starta, SERVICE };
