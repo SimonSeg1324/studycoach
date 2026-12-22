@@ -9,6 +9,7 @@ Rör aldrig `main` och slå inte ihop något förrän Simon säger att hela uppg
   säkra standardvärden). Ändra aldrig standardvärdena och öppna aldrig betalningar utan Simons uttryckliga ja. Hur man byter: `AKTIVERING.md`.
 - Vem får öva: bara `harStudieatkomst()` i `lib/pass.js`. Skapa betalning: bara `skapaSession()` i `lib/betalning.js`. Skriv aldrig premium till databasen för gratislägets skull.
 - Google-knappen är dold (`GOOGLE_INLOGGNING=false`) tills allt i `GOOGLE-INLOGGNING.md` är klart. Visa den inte utan Simons ja.
+- Personuppgifter: `INTEGRITET.md` och `public/integritetspolicy.html`. Sparar du något nytt om en elev ska båda, och `raderaKonto` i `lib/db.js`, uppdateras. Fyll aldrig i [FYLL I] utan Simons besked.
 - Ny text om pris/köp/pass: bakom `gratislage()` i JS eller `data-premium` i HTML. Lektioner: `data-lektion`.
 
 ## Tech-stack
@@ -31,6 +32,7 @@ Rör aldrig `main` och slå inte ihop något förrän Simon säger att hela uppg
 ## API (`api/*.js`)
 - `GET /api/config` (+ `gratislage`, `betalning`, `lektioner`), `GET /api/diagnostic`, `GET /api/preview` (aldrig facit), `POST /api/generate-task` (öppen i
   gratisläget; annars krävs pass utom för gratis moment: 401/403), `POST /api/record-progress`, `POST /api/redeem-code` (inloggad).
+- `POST /api/delete-account` – raderar det egna kontot. Kräver `{bekrafta:"RADERA"}` och inloggning högst tio minuter gammal (403 `logga-in-igen`).
 - `POST /api/create-checkout` – 403 `inte-tillgangligt` när köp är av; annars inloggad; Stripe Checkout 149 kr SEK, engångsköp; svarar `{url}`. Ger INTE pass.
 - `POST /api/create-lesson-checkout` – 403 när lektioner eller betalningar är av; annars gäst eller inloggad (då user_id); kontrollerar formuläret, skapar `lesson_bookings`
   (pending) + Checkout med `metadata {type:'lesson', booking_id}`. `GET /api/lesson-status?session_id=` – för tack-sidan.

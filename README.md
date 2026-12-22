@@ -157,6 +157,7 @@ CI (`.github/workflows/test.yml`) runs the same command on every push and pull r
 | `plugga.test.js` | Runs every generator 300 times: the key passes the grader, wrong answers fail, all TeX renders in KaTeX, tasks survive JSON, each level has at least four distinct question forms, diagnostic selection. |
 | `teori.test.js` | Theory renders and has balanced HTML. |
 | `api.test.js` | Every route and its 400/401/403/404 paths, free versus locked moments, code redemption, streaks, and the real Supabase calls. |
+| `radera.test.js` | Account deletion: own account only, recent sign-in required, bookings redacted, no personal data in logs, draft privacy policy blocks production builds. |
 | `lagen.test.js` | Feature modes: fail-safe parsing, every purchase attempt blocked, all content open without an account, premium data untouched, A-B-C-A switching. |
 | `vercel-webhook.test.js` | The webhook behind a copy of Vercel's body-parsing helpers. |
 | `betalning.test.js` | Checkout parameters, webhook with a genuine Stripe signature (bad signature, duplicates, unpaid, other product, database error), cron windows and flags. |
@@ -164,7 +165,7 @@ CI (`.github/workflows/test.yml`) runs the same command on every push and pull r
 | `konto.test.js` | Detection of an already registered email at sign-up. |
 | `db.test.js` | The migrations against real Postgres: RLS, streaks, code redemption, `grant_premium`, cascading deletes. Runs when `PGHOST` is set. |
 
-`npm run test:e2e` drives a real Chrome through the whole student journey against a mock Supabase (not part of CI).
+`npm run test:e2e` drives a real Chrome through the whole student journey against a mock Supabase (its own CI job).
 
 The generator tests verify that an answer key agrees with the grader, not that the key is mathematically right, so new generators should also be read by hand.
 
@@ -177,6 +178,7 @@ The generator tests verify that an answer key agrees with the grader, not that t
 ## Further documentation
 
 - [`GOOGLE-INLOGGNING.md`](GOOGLE-INLOGGNING.md) – Google sign-in: setup, account linking and privacy (in Swedish).
+- [`INTEGRITET.md`](INTEGRITET.md) – data inventory, account deletion, sources and open legal decisions (in Swedish).
 - [`AKTIVERING.md`](AKTIVERING.md) – feature modes, reactivation and safe rollback (in Swedish).
 - [`ARCHITECTURE.md`](ARCHITECTURE.md) – detailed design notes (in Swedish).
 - [`CLAUDE.md`](CLAUDE.md) – project conventions and API summary for AI-assisted development.

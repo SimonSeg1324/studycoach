@@ -2,6 +2,9 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "buildCommand": "node scripts/bygg-katalog.js",
   "outputDirectory": "public",
+  "regions": [
+    "dub1"
+  ],
   "functions": {
     "api/cron/check-renewals.js": {
       "includeFiles": "lib/**",

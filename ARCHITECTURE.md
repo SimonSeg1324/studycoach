@@ -56,6 +56,7 @@ moment kräver ett aktivt pass: `has_premium = true` och `premium_expires_at > n
 - `index.html` – alla vyer, designsystemet (CSS-variabler) och routern `show()`, som skickar `#plugga/...` till `Plugga.render()`.
 - `plugga/plugga.js` – vyer (start, kurs, område, moment, teori, nivåtest, Mina framsteg, konto), övningskortet,
   betalväggen och rättningen (`parse()`/`check()`). Hämtar uppgifter från API:t och förhämtar nästa uppgift.
+- `INTEGRITET.md` – vad som sparas, hur konton raderas, externa tjänster, källor och beslut som återstår
 - `GOOGLE-INLOGGNING.md` – hur Google-inloggningen slås på, kontolänkning och personuppgifter
 - `plugga/konto.js` – `window.Konto`: Supabase-klienten (PKCE), session, profil, framsteg, inloggning och `Konto.api()`
   som skickar elevens JWT i `Authorization: Bearer`.
@@ -116,7 +117,7 @@ moment kräver ett aktivt pass: `has_premium = true` och `premium_expires_at > n
   annan produkt, databasfel → 500), förhandsvisning utan facit, cron (hemlighet, 7-dagarsfönster, flaggor, Resend-fel).
 - `tests/lagen.test.js` – tolkning av variablerna, spärren, köpförsök från alla användartyper, allt innehåll öppet utan konto, premium
   orört, pausade mejl, testhändelser och byte A-B-C-A. `tests/vercel-webhook.test.js` – webhooken bakom en kopia av Vercels helpers.
-- `tests/e2e/elevresan.js` (`npm run test:e2e`, inte i CI) – Chrome i fem bredder, registrering, nivåtest, statistik, två webbläsare, läge C.
+- `tests/e2e/elevresan.js` (`npm run test:e2e`, eget jobb i CI) – Chrome i fem bredder, registrering, nivåtest, statistik, två webbläsare, läge C.
 - `tests/lektioner.test.js` – formulärregler, priser (inkl. `LEKTION_PRISER`), checkout som gäst/inloggad, webhook för lektioner
   (mejl, dubbletter, 403/500 från Resend), lesson-status utan persondata och att passet fortfarande fungerar.
 - `tests/db.test.js` – migrationen mot en riktig Postgres 16: RLS (elev ser bara sig själv, kan inte ge sig premium),

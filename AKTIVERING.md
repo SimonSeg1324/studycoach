@@ -64,7 +64,9 @@ Gör det i den här ordningen. Först när du får bedriva verksamhet.
    - `GRATISLAGE` = `false`, `BETALNINGAR_PA` = `true`, `LEKTIONER_PA` = `false` (B) eller `true` (C)
 5. **Settings → Environment Variables → System Environment Variables** ska vara påslaget (ger `VERCEL_ENV`, som liveläget kräver).
 6. Gå igenom priser, villkor, ångerrätt och integritetstext. Berätta för eleverna i god tid.
-7. **Redeploy**, och kontrollera enligt nästa avsnitt.
+7. **Kontoradering och köp (måste byggas först):** raderar någon sitt konto med en öppen Stripe-sida och sedan betalar, tas pengarna men
+   varken kvitto eller pass sparas. Avsluta öppna Stripe-sessioner vid radering, larma vid okänd betalning och hantera Stripe-kunden.
+8. **Redeploy**, och kontrollera enligt nästa avsnitt.
 
 **Påminnelsemejl** startar av sig själva: cron-jobbet körs varje dag men gör ingenting så länge pass inte går att köpa. Efter
 aktiveringen mejlas bara den som har ett pass som går ut inom 7 dagar. Gamla, utgångna pass får aldrig något mejl.

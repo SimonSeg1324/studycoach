@@ -191,8 +191,34 @@ async function granska(s, namn, { mobil } = {}) {
     go.fel = go.fel.filter(f => !/400/.test(f));   // väntat svar på den ogiltiga koden
     await srv.stang(); srv = await server(3190, A);
 
+    /* ---------- 3c. integritetspolicyn och radera kontot ---------- */
+    const r1 = await chrome.session(), r2 = await chrome.session(); await r2.bredd(1280);
+    for (const b of [375, 390, 768, 1280, 1440]) {
+      await r1.bredd(b); await r1.cdp('Page.navigate', { url: bas + '/integritetspolicy.html' }); await r1.vanta('document.readyState === "complete" && !!document.getElementById("rensa")');
+      const o = await r1.js('return [document.documentElement.scrollWidth, innerWidth]'); ok('policyn ' + b + ': ingen sidledes scroll', o[0] <= o[1], o); await bild(r1, 'policy-' + b, true);
+    }
+    ok('policyns egna länkar finns', await r1.js('return [...document.querySelectorAll("main a[href^=\\"#\\"]")].every(a => document.getElementById(a.getAttribute("href").slice(1)))'));
+    await r1.bredd(390); await r1.ga(bas + '/#plugga/konto/ny'); await r1.vanta('!!document.getElementById("pl-auth-form")');
+    ok('policyn länkas vid registrering och i sidfoten', await r1.js('return !!document.querySelector(".pl-auth-int a[href=\\"/integritetspolicy.html\\"]") && !!document.querySelector("footer a[href=\\"integritetspolicy.html\\"]")'));
+    await registrera(r1, bas, 'radera@exempel.se'); await r1.ga(bas + '/#plugga/ak9/funktioner/funktionsvarden'); await losUppgift(r1); await vila(200);
+    await loggaIn(r2, bas, 'radera@exempel.se');
+    const rid = await r1.js('return (await Konto.session()).user.id'), finns = () => !!sb.d._profiler[rid];
+    await r1.ga(bas + '/#plugga/konto'); await r1.vanta('!!document.querySelector("a[href=\\"#plugga/konto/radera\\"]")'); ok('policyn länkas på kontosidan', await r1.js('return !!document.querySelector(".pl-acct a[href=\\"/integritetspolicy.html\\"]")'));
+    for (const b of [375, 768, 1280, 390]) { await r1.bredd(b); await r1.ga(bas + '/#plugga/konto/radera'); await r1.vanta('!!document.getElementById("pl-radera-form")'); await granska(r1, 'radera ' + b); await bild(r1, 'radera-' + b, true); }
+    await r1.ga(bas + '/#plugga/konto/nytt-losenord'); await r1.vanta('!!document.getElementById("pl-logout")'); ok('lösenordet går bara att byta via mejllänken', await r1.js('return !document.getElementById("pl-pw")')); await r1.ga(bas + '/#plugga/konto/radera'); await r1.vanta('!!document.getElementById("pl-radera-form")');
+    const raderaMsg = () => r1.js('return document.querySelector(".pl-auth-msg").innerText');
+    await r1.klicka('#pl-radera-go'); ok('radera: lösenord krävs', /lösenord/.test(await raderaMsg()) && finns());
+    await r1.skriv('#pl-pw', 'losenord-e2e'); await r1.klicka('#pl-radera-go'); ok('radera: kryss krävs', /Kryssa/.test(await raderaMsg()) && finns());
+    await r1.skriv('#pl-pw', 'fel-losenord'); await r1.klicka('#pl-radera-ja'); await r1.klicka('#pl-radera-go'); await r1.vanta('/Fel lösenord/.test(document.querySelector(".pl-auth-msg").innerText)'); ok('radera: fel lösenord raderar inget', finns());
+    await r1.skriv('#pl-pw', 'losenord-e2e'); await r1.klicka('#pl-radera-go'); await r1.vanta('/Kontot är raderat/.test((document.querySelector(".view.active h1") || {}).innerText)');
+    ok('kontot och framstegen är borta ur databasen', !finns() && !Object.keys(sb.d._framsteg).some(k => k.startsWith(rid)));
+    ok('webbläsaren är rensad', (await r1.js('return Object.keys(localStorage).concat(Object.keys(sessionStorage)).filter(k => /^studycoach-|^sb-/.test(k))')).length === 0); await bild(r1, 'raderat-390', true);
+    ok('andra elever är orörda', !!sb.d._profiler[mig] && Object.keys(sb.d._framsteg).some(k => k.startsWith(mig)));
+    await r2.ga(bas + '/#plugga/konto'); await r2.vanta('!!document.getElementById("pl-auth-form")'); ok('andra enheten loggas ut', !finns());
+    r1.fel = r1.fel.filter(f => !/400/.test(f)); r2.fel = r2.fel.filter(f => !/40[0-9]/.test(f));   // väntade svar: fel lösenord, raderat konto
+
     /* ---------- 4. inga externa anrop, inga fel ---------- */
-    for (const [namn, x] of Object.entries({ gäst: g, elev: s, 'elev 2': s2, annan: e2, google: go })) {
+    for (const [namn, x] of Object.entries({ gäst: g, elev: s, 'elev 2': s2, annan: e2, google: go, raderad: r1, 'raderad 2': r2 })) {
       const ut = x.anrop.filter(u => !/^\w+ (http:\/\/127\.0\.0\.1:|data:|about:)/.test(u)); ok(namn + ': inga anrop utanför datorn (t.ex. Stripe)', ut.length === 0, ut.slice(0, 5));
       ok(namn + ': inga konsolfel', x.fel.length === 0, x.fel.slice(0, 5));
     }

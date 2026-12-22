@@ -359,7 +359,14 @@
 .pl-auth form .btn{margin-top:4px}
 .pl-lbl{font-size:16px;font-weight:600;margin-top:8px}
 .pl-google{width:100%}
-.pl-google,.pl-google:hover{background:#131314;border-color:#8E918F;color:#E3E3E3}
+.btn.pl-google,.btn.pl-google:hover{background:#131314;border-color:#8E918F;color:#E3E3E3}
+/* radera kontot + länken till integritetspolicyn */
+.pl-auth-int{font-size:15px;color:var(--damm);margin:0}
+.pl-radera-lista{margin:0;padding-left:20px;display:grid;gap:4px}
+.pl-kryss{display:flex;gap:12px;align-items:flex-start;min-height:44px;padding:8px 0;cursor:pointer}
+.pl-kryss input{width:20px;height:20px;margin:2px 0 0;flex:none;accent-color:var(--krita)}
+.btn.pl-fara,.btn.pl-fara:hover{background:transparent;color:var(--fel);border-color:var(--fel)}
+.btn.pl-fara:hover{background:rgba(243,241,234,.06)}
 .pl-or{display:flex;align-items:center;gap:12px;color:var(--damm);font-size:15px}
 .pl-or::before,.pl-or::after{content:"";flex:1;height:1px;background:var(--linje2)}
 .pl-auth-alt{display:flex;flex-wrap:wrap;align-items:center;gap:0 16px;font-size:15px;color:var(--damm)}
