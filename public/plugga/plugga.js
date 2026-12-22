@@ -1021,14 +1021,23 @@
     'Password should be at least 6 characters.': 'Lösenordet måste vara minst 6 tecken.'
   };
   function authFel(e) { var m = e && (e.message || e.msg) || ''; return AUTH_FEL[m] || (/rate limit/i.test(m) ? 'För många försök. Vänta en stund och försök igen.' : 'Något gick fel. Försök igen om en stund.'); }
-  var GOOGLE_ICON = '<svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>';
+  // Googles egen logga i standardfärgerna. Enligt deras riktlinjer får den inte ändras.
+  var GOOGLE_ICON = '<svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>';
+  var RETURFEL = {
+    'avbruten': 'Inloggningen avbröts. Försök igen när du vill.',
+    'gammal-lank': 'Länken är för gammal eller redan använd. Logga in, eller välj "Glömt lösenordet?" för att få en ny.',
+    'annan-webblasare': 'Öppna länken i samma webbläsare som du begärde den i, eller välj "Glömt lösenordet?" för att få en ny.',
+    'ej-klar': 'Vi kunde inte logga in dig automatiskt. Logga in här i stället.',
+    'misslyckad': 'Inloggningen gick inte igenom. Försök igen.'
+  };
 
   function viewKonto(sub) {
     root.innerHTML = '<section><div class="wrap" style="min-height:60vh"></div></section>';
     if (!Konto) return;
     Konto.konfigurerad().then(function (ok) {
       if (!ok) return kontoShell('<div class="card pl-auth"><b>Inloggningen är inte igång ännu.</b><span class="muted">' + (gratislage() ? 'Du kan plugga och göra nivåtestet utan konto.' : 'Nivåtestet och ett moment per kurs går att använda utan konto.') + '</span><a class="btn btn-g btn-sm" href="#plugga/nivatest" style="align-self:flex-start">Gör nivåtestet</a></div>', 'Konto');
-      return Konto.session().then(function (sess) { if (sess && sub === 'nytt-losenord') kontoNyttLosen(); else if (sess) kontoInloggad(); else kontoLogin(sub === 'ny' ? 'ny' : 'in'); });
+      return Konto.session().then(function (sess) { if (sess) Konto.returfel();   // redan inloggad: felet ska inte ligga kvar till nästa person
+        if (sess && sub === 'nytt-losenord') kontoNyttLosen(); else if (sess) kontoInloggad(); else kontoLogin(sub === 'ny' ? 'ny' : 'in'); });
     });
   }
   function kontoShell(inner, h1, lead) {
@@ -1043,8 +1052,8 @@
     var ny = mode === 'ny', gratis = gratislage(), kod = gratis ? null : Konto.vantandeKod();
     kontoShell('<div class="pl-login"><div class="card pl-auth">' +
       (kod ? '<p class="pl-note-s">Logga in eller skapa ett konto, så löses elevkoden <b>' + esc(kod) + '</b> in direkt.</p>' : '') +
-      '<button type="button" class="btn btn-g pl-google" id="pl-google">' + GOOGLE_ICON + 'Fortsätt med Google</button>' +
-      '<div class="pl-or" aria-hidden="true"><span>eller med e-post</span></div>' +
+      (Konto.googlePa() ? '<button type="button" class="btn btn-g pl-google" id="pl-google">' + GOOGLE_ICON + 'Fortsätt med Google</button>' +
+      '<div class="pl-or" aria-hidden="true"><span>eller med e-post</span></div>' : '') +
       '<form id="pl-auth-form" novalidate>' +
       '<label class="pl-lbl" for="pl-email">E-post</label><input class="pl-inp" id="pl-email" type="email" autocomplete="email" required>' +
       '<label class="pl-lbl" for="pl-pw">Lösenord' + (ny ? ' <small class="muted">(minst 8 tecken)</small>' : '') + '</label>' +
@@ -1060,6 +1069,7 @@
     var email = document.getElementById('pl-email'), pw = document.getElementById('pl-pw'), hint = document.getElementById('pl-auth-hint');
     if (forifylld) email.value = forifylld;
     function say(t, cls) { msg.className = 'pl-auth-msg' + (cls ? ' ' + cls : ''); msg.textContent = t; hint.hidden = true; }
+    var rf = Konto.returfel(); if (rf) say(RETURFEL[rf], 'bad');
     // efter registrering: väg vidare om mejlet aldrig kommer eller adressen redan har ett konto
     function visaHint(text) {
       hint.innerHTML = '<p>' + esc(text) + '</p><div class="pl-auth-hint-v"><button type="button" class="pl-linkbtn" id="pl-hint-in">Logga in</button>' +
@@ -1078,9 +1088,11 @@
       if (!/.+@.+\..+/.test(email.value)) { say('Skriv din e-post ovanför först.', 'bad'); email.focus(); return; }
       Konto.glomtLosen(email.value.trim()).then(function () { say('Om det finns ett konto med den e-posten har vi skickat en länk för att välja nytt lösenord.', 'ok'); });
     };
-    document.getElementById('pl-google').onclick = function () {
-      this.disabled = true;
-      Konto.google().then(function (r) { if (r && r.error) { say(authFel(r.error), 'bad'); document.getElementById('pl-google').disabled = false; } });
+    var gk = document.getElementById('pl-google');
+    if (gk) gk.onclick = function () {
+      gk.disabled = true;
+      Konto.google().then(function (r) { if (r && r.error) { say(authFel(r.error), 'bad'); gk.disabled = false; } },
+        function () { say('Kunde inte nå inloggningen. Kolla internetanslutningen.', 'bad'); gk.disabled = false; });
     };
     f.onsubmit = function (e) {
       e.preventDefault();
@@ -1091,7 +1103,7 @@
       (ny ? Konto.registrera(email.value.trim(), pw.value) : Konto.loggaIn(email.value.trim(), pw.value)).then(function (r) {
         go.disabled = false;
         if (r.error) return say(authFel(r.error), 'bad');
-        if (ny && Konto.finnsRedan(r)) { say('Det finns redan ett konto med ' + email.value.trim() + '.', 'bad'); return visaHint('Logga in med ditt lösenord eller med Google, eller välj ett nytt lösenord.'); }
+        if (ny && Konto.finnsRedan(r)) { say('Det finns redan ett konto med ' + email.value.trim() + '.', 'bad'); return visaHint('Logga in med ditt lösenord' + (Konto.googlePa() ? ' eller med Google' : '') + ', eller välj ett nytt lösenord.'); }
         if (ny && !r.data.session) { say('Kontot är skapat. Vi har skickat ett mejl till ' + email.value.trim() + '. Klicka på länken i det för att logga in.', 'ok'); return visaHint('Får du inget mejl inom några minuter? Titta i skräpposten. Du kanske redan har ett konto med den här adressen.'); }
         // inloggad: Konto.pa() ritar om sidan
       }, function () { go.disabled = false; say('Kunde inte nå inloggningen. Kolla internetanslutningen.', 'bad'); });

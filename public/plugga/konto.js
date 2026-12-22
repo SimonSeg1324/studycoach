@@ -21,6 +21,20 @@
     if (m) history.replaceState(null, '', location.pathname + (m[1] === 'klar' ? '#plugga/tack' : '#plugga/kop/avbruten'));
   })();
 
+  // Tillbaka från Google eller från en länk i ett mejl, men med ett fel (avbrutet, för gammal länk): ?error=... och/eller #error=...
+  // Bara felkoden används. Texten i adressen kan vem som helst skriva, så den visas aldrig.
+  var returfel = null;
+  (function () {
+    var f = new URLSearchParams(location.search), h = new URLSearchParams(location.hash.slice(1));
+    var kod = f.get('error') || h.get('error');
+    if (!kod) return;
+    var orsak = f.get('error_code') || h.get('error_code');
+    returfel = orsak === 'otp_expired' ? 'gammal-lank' : kod === 'access_denied' ? 'avbruten' : 'misslyckad';
+    history.replaceState(null, '', location.pathname + '#plugga/konto');
+  })();
+  // Felet visas en gång.
+  Konto.returfel = function () { var r = returfel; returfel = null; return r; };
+
   function config() {
     if (!cfgP) {
       cfgP = fetch('/api/config').then(function (r) { return r.ok ? r.json() : { konfigurerad: false }; })
@@ -44,8 +58,9 @@
     } catch (e) {}
     return false;
   }
-  // Tillbaka från Google eller från bekräftelsemejlet: ?code=... i adressen
-  function harKodIUrl() { return /[?&]code=/.test(location.search); }
+  // Tillbaka från Google eller från en länk i ett mejl: ?code=... i adressen. Läses en gång vid start, eftersom
+  // Supabase-biblioteket tar bort koden ur adressen så fort den är använd.
+  var kodVidStart = /[?&]code=/.test(location.search), nyttLosenVidStart = /[?&]nytt-losenord=1/.test(location.search);
 
   // Supabase-klienten, eller null om inloggning inte är konfigurerad på servern.
   Konto.klient = function () {
@@ -65,10 +80,11 @@
         });
         return sb.auth.getSession().then(function (r) {
           session = r.data.session;
-          if (harKodIUrl()) {
+          if (kodVidStart) {
+            kodVidStart = false;
+            if (!session) returfel = nyttLosenVidStart ? 'annan-webblasare' : 'ej-klar';   // koden var förbrukad eller hör till en annan webbläsare
             // städa adressen efter inloggningen och gå till kontosidan (eller till "välj nytt lösenord")
-            var nytt = /[?&]nytt-losenord=1/.test(location.search);
-            history.replaceState(null, '', location.pathname + (nytt ? '#plugga/konto/nytt-losenord' : '#plugga/konto'));
+            history.replaceState(null, '', location.pathname + (session && nyttLosenVidStart ? '#plugga/konto/nytt-losenord' : '#plugga/konto'));
             window.dispatchEvent(new HashChangeEvent('hashchange'));
           }
           return sb;
@@ -87,7 +103,7 @@
 
   // Inloggad session eller null. Laddar inte biblioteket i onödan.
   Konto.session = function () {
-    if (!klientP && !sparadSession() && !harKodIUrl()) return Promise.resolve(null);
+    if (!klientP && !sparadSession() && !kodVidStart) return Promise.resolve(null);
     return Konto.klient().then(function () { return session; });
   };
   Konto.arInloggad = function () { return !!session; };
@@ -154,8 +170,12 @@
     var u = r && r.data && r.data.user;
     return !!(u && !r.data.session && Array.isArray(u.identities) && u.identities.length === 0);
   };
+  Konto.googlePa = function () { return window.GOOGLE_PA === true; };
+  // Bara namn, e-post och profilbild begärs (Supabase standard). select_account: på en delad skoldator väljer eleven alltid konto.
   Konto.google = function () {
-    return Konto.klient().then(function (c) { return c.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: tillbaka() } }); });
+    return Konto.klient().then(function (c) {
+      return c.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: tillbaka(), queryParams: { prompt: 'select_account' } } });
+    });
   };
   Konto.glomtLosen = function (epost) {
     return Konto.klient().then(function (c) { return c.auth.resetPasswordForEmail(epost, { redirectTo: tillbaka() + '?nytt-losenord=1' }); });
@@ -232,5 +252,5 @@
   };
 
   // Starta direkt om det finns en sparad inloggning eller om eleven kommer tillbaka från inloggningen.
-  if (sparadSession() || harKodIUrl()) Konto.klient();
+  if (sparadSession() || kodVidStart) Konto.klient();
 })();

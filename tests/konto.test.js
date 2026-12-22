@@ -6,7 +6,7 @@ const vm = require('vm');
 
 const ctx = { location: { search: '', hash: '', origin: 'http://x', pathname: '/' }, history: { replaceState() {} },
   localStorage: { length: 0, key() { return null; }, getItem() { return null; }, setItem() {}, removeItem() {} },
-  sessionStorage: { getItem() { return null; }, setItem() {}, removeItem() {} }, console };
+  sessionStorage: { getItem() { return null; }, setItem() {}, removeItem() {} }, console, URLSearchParams };
 ctx.window = ctx;
 vm.createContext(ctx);
 vm.runInContext(fs.readFileSync(path.join(__dirname, '../public/plugga/konto.js'), 'utf8'), ctx);

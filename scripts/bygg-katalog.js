@@ -5,7 +5,7 @@ const fs = require('fs');
 const path = require('path');
 const { katalog } = require('../lib/innehall');
 const { paketLista, MINUTER } = require('../lib/lektioner');
-const { publika } = require('../lib/installningar');
+const { publika, googlePa } = require('../lib/installningar');
 
 const ut = path.join(__dirname, '..', 'public', 'plugga', 'katalog.js');
 const js = '/* Byggd av scripts/bygg-katalog.js från lib/innehall. Ändra inte för hand. */\n' +
@@ -21,7 +21,7 @@ if (require.main === module) console.log('Skrev ' + path.relative(process.cwd(),
 const lage = publika();
 const utInst = path.join(__dirname, '..', 'public', 'installningar.js');
 fs.writeFileSync(utInst, '/* Byggd av scripts/bygg-katalog.js från lib/installningar.js. Ändra inte för hand. */\n' +
-  'window.GRATISLAGE = ' + lage.gratislage + ';\nwindow.PASSKOP_PA = ' + lage.betalning + ';\nwindow.LEKTIONER_PA = ' + lage.lektioner + ';\n' +
+  'window.GRATISLAGE = ' + lage.gratislage + ';\nwindow.PASSKOP_PA = ' + lage.betalning + ';\nwindow.LEKTIONER_PA = ' + lage.lektioner + ';\nwindow.GOOGLE_PA = ' + googlePa() + ';\n' +
   'if (window.GRATISLAGE === false) document.documentElement.classList.add(\'premiumlage\');\n' +
   'if (window.LEKTIONER_PA === true) document.documentElement.classList.add(\'lektioner-pa\');\n');
 if (require.main === module) console.log('Skrev ' + path.relative(process.cwd(), utInst) + ' (gratisläge ' + (lage.gratislage ? 'på' : 'av') + ', köp ' + (lage.betalning ? 'på' : 'av') + ', lektioner ' + (lage.lektioner ? 'på' : 'av') + ')');

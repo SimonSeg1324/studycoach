@@ -8,6 +8,7 @@ Rör aldrig `main` och slå inte ihop något förrän Simon säger att hela uppg
 - Sidan är i **gratisläget**: `GRATISLAGE=true`, `BETALNINGAR_PA=false`, `LEKTIONER_PA=false` (miljövariabler, tolkas bara i `lib/installningar.js`,
   säkra standardvärden). Ändra aldrig standardvärdena och öppna aldrig betalningar utan Simons uttryckliga ja. Hur man byter: `AKTIVERING.md`.
 - Vem får öva: bara `harStudieatkomst()` i `lib/pass.js`. Skapa betalning: bara `skapaSession()` i `lib/betalning.js`. Skriv aldrig premium till databasen för gratislägets skull.
+- Google-knappen är dold (`GOOGLE_INLOGGNING=false`) tills allt i `GOOGLE-INLOGGNING.md` är klart. Visa den inte utan Simons ja.
 - Ny text om pris/köp/pass: bakom `gratislage()` i JS eller `data-premium` i HTML. Lektioner: `data-lektion`.
 
 ## Tech-stack
@@ -39,7 +40,7 @@ Rör aldrig `main` och slå inte ihop något förrän Simon säger att hela uppg
 
 ## Miljövariabler (Vercel, Production; aldrig i repot)
 - `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `RESEND_API_KEY`,
-  `RESEND_FROM` (verifierad domän krävs för mejl till kunder), `CRON_SECRET`; valfria `GRATISLAGE`, `BETALNINGAR_PA`, `LEKTIONER_PA`, `STRIPE_LAGE`, `SITE_URL`, `LEKTION_PRISER`, `LEKTION_NOTIS_MEJL`.
+  `RESEND_FROM` (verifierad domän krävs för mejl till kunder), `CRON_SECRET`; valfria `GRATISLAGE`, `BETALNINGAR_PA`, `LEKTIONER_PA`, `STRIPE_LAGE`, `GOOGLE_INLOGGNING`, `SITE_URL`, `LEKTION_PRISER`, `LEKTION_NOTIS_MEJL`.
 
 ## Starta och testa
 - `npm install`, `node scripts/dev.js` (localhost:3000), `.env.local` enligt `.env.example`, eller `STUDYCOACH_FAKE_DB=1`
