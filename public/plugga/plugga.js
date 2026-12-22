@@ -1143,8 +1143,8 @@
   function kontoRadera() {
     var losen = Konto.harLosen();
     kontoShell('<div class="card pl-auth"><p><b>Det här tas bort för alltid:</b></p>' +
-      '<ul class="pl-radera-lista"><li>ditt konto och din e-postadress</li><li>dina framsteg och din streak</li><li>pass och inlösta elevkoder</li><li>det som sidan har sparat i den här webbläsaren</li></ul>' +
-      '<p class="muted">Det går inte att ångra. Har du betalat för något kan kvittouppgifterna behöva sparas, se <a href="/integritetspolicy.html#radera">integritetspolicyn</a>. Du kan fortsätta plugga utan konto.</p>' +
+      '<ul class="pl-radera-lista"><li>ditt konto och din e-postadress</li><li>dina framsteg och din streak</li><li>' + (gratislage() ? 'allt annat som hör till kontot' : 'pass och inlösta elevkoder') + '</li><li>det som sidan har sparat i den här webbläsaren</li></ul>' +
+      '<p class="muted">Det går inte att ångra. ' + (gratislage() ? 'En del kan finnas kvar en tid, till exempel i loggar. Läs mer i' : 'Har du betalat för något kan kvittot behöva sparas. Läs mer i') + ' <a href="/integritetspolicy.html#radera">integritetspolicyn</a>. Du kan fortsätta plugga utan konto.</p>' +
       '<form id="pl-radera-form" novalidate>' +
       (losen ? '<label class="pl-lbl" for="pl-pw">Ditt lösenord</label><input class="pl-inp" id="pl-pw" type="password" autocomplete="current-password" required>' : '') +
       '<label class="pl-kryss"><input type="checkbox" id="pl-radera-ja"><span>Jag förstår att kontot och mina framsteg försvinner för alltid.</span></label>' +
