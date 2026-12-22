@@ -183,6 +183,30 @@
   Konto.nyttLosen = function (losen) {
     return Konto.klient().then(function (c) { return c.auth.updateUser({ password: losen }); });
   };
+  // Raderar kontot: ny inloggning med lösenordet, sedan servern. Svarar {ok:true} eller {fel}. Konton utan lösenord (Google)
+  // skickas direkt till servern, som kräver att inloggningen är högst tio minuter gammal.
+  Konto.harLosen = function () {
+    var a = session && session.user && session.user.app_metadata, p = a && a.providers;
+    return !Array.isArray(p) || p.indexOf('email') !== -1;
+  };
+  Konto.radera = function (losen) {
+    return Konto.klient().then(function (c) {
+      if (!session) return { fel: 'inte-inloggad' };
+      return (Konto.harLosen() ? c.auth.signInWithPassword({ email: session.user.email, password: losen }) : Promise.resolve({})).then(function (r) {
+        if (r.error) return { fel: r.error.status === 400 ? 'fel-losen' : r.error.status === 429 ? 'for-manga-forsok' : 'natverk' };
+        return Konto.api('delete-account', { bekrafta: 'RADERA' }).then(function (s) {
+          if (s.status !== 200) return { fel: (s.data && s.data.fel) || 'okant' };
+          return c.auth.signOut({ scope: 'local' }).catch(function () {}).then(function () { Konto.rensaLokalt(); return { ok: true }; });
+        });
+      });
+    }).catch(function () { return { fel: 'natverk' }; });
+  };
+  // Tar bort allt som sidan har sparat i den här webbläsaren: framsteg, vald nivå, senaste moment och inloggning.
+  Konto.rensaLokalt = function () {
+    [window.localStorage, window.sessionStorage].forEach(function (s) {
+      try { Object.keys(s).forEach(function (k) { if (/^studycoach-|^sb-.+-auth-token/.test(k)) s.removeItem(k); }); } catch (e) {}
+    });
+  };
   Konto.loggaUt = function () {
     return Konto.klient().then(function (c) { profilP = null; return c && c.auth.signOut(); });
   };

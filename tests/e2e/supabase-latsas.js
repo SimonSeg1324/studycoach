@@ -15,7 +15,7 @@ function starta(port) {
   const b64 = o => Buffer.from(JSON.stringify(o)).toString('base64url');
   const anv = k => ({ id: k.id, aud: 'authenticated', role: 'authenticated', email: k.email, identities: [{ id: k.id }], app_metadata: {}, user_metadata: {}, created_at: new Date().toISOString() });
   function session(k) {
-    const exp = Math.floor(Date.now() / 1000) + 3600, t = b64({ alg: 'HS256', typ: 'JWT' }) + '.' + b64({ sub: k.id, exp, role: 'authenticated', n: crypto.randomUUID() }) + '.' + b64('e2e'), r = crypto.randomUUID();
+    const exp = Math.floor(Date.now() / 1000) + 3600, t = b64({ alg: 'HS256', typ: 'JWT' }) + '.' + b64({ sub: k.id, exp, role: 'authenticated', amr: [{ method: 'password', timestamp: Math.floor(Date.now() / 1000) }], n: crypto.randomUUID() }) + '.' + b64('e2e'), r = crypto.randomUUID();
     tokens[t] = k; refresh[r] = k;
     return { access_token: t, token_type: 'bearer', expires_in: 3600, expires_at: exp, refresh_token: r, user: anv(k) };
   }
@@ -64,6 +64,14 @@ function starta(port) {
         return k ? svar(200, session(k)) : svar(400, { code: 400, error_code: 'invalid_credentials', msg: 'Invalid login credentials' });
       }
       if (u.pathname === '/auth/v1/user') return jag ? svar(200, anv(jag)) : svar(403, { code: 403, msg: 'invalid JWT' });
+      const rad = /^\/auth\/v1\/admin\/users\/(.+)$/.exec(u.pathname);
+      if (rad && req.method === 'DELETE') {
+        if (!service) { nekade.push('admin'); return svar(403, {}); }
+        const e = Object.keys(konton).find(x => konton[x].id === rad[1]); if (!e) return svar(404, { code: 404, msg: 'User not found' });
+        Object.keys(tokens).forEach(x => { if (tokens[x] === konton[e]) delete tokens[x]; }); Object.keys(refresh).forEach(x => { if (refresh[x] === konton[e]) delete refresh[x]; });
+        await d.raderaKonto(rad[1]); delete konton[e]; return svar(200, {});
+      }
+      if (service && u.pathname === '/rest/v1/lesson_bookings' && /DELETE|PATCH/.test(req.method)) return svar(204);
       if (u.pathname === '/auth/v1/logout') { delete tokens[t]; return svar(204); }
       if (u.pathname.startsWith('/rest/v1/rpc/')) {
         if (!service) { nekade.push(u.pathname); return svar(403, { message: 'permission denied' }); }

@@ -1037,7 +1037,7 @@
     Konto.konfigurerad().then(function (ok) {
       if (!ok) return kontoShell('<div class="card pl-auth"><b>Inloggningen är inte igång ännu.</b><span class="muted">' + (gratislage() ? 'Du kan plugga och göra nivåtestet utan konto.' : 'Nivåtestet och ett moment per kurs går att använda utan konto.') + '</span><a class="btn btn-g btn-sm" href="#plugga/nivatest" style="align-self:flex-start">Gör nivåtestet</a></div>', 'Konto');
       return Konto.session().then(function (sess) { if (sess) Konto.returfel();   // redan inloggad: felet ska inte ligga kvar till nästa person
-        if (sess && sub === 'nytt-losenord') kontoNyttLosen(); else if (sess) kontoInloggad(); else kontoLogin(sub === 'ny' ? 'ny' : 'in'); });
+        if (sub === 'raderat') kontoRaderat(); else if (sess && sub === 'nytt-losenord') kontoNyttLosen(); else if (sess && sub === 'radera') kontoRadera(); else if (sess) kontoInloggad(); else kontoLogin(sub === 'ny' ? 'ny' : 'in'); });
     });
   }
   function kontoShell(inner, h1, lead) {
@@ -1061,6 +1061,7 @@
       '<p class="pl-auth-msg" role="status" aria-live="polite"></p>' +
       '<div class="pl-auth-hint" id="pl-auth-hint" hidden></div>' +
       '<button type="submit" class="btn btn-p" id="pl-auth-go">' + (ny ? 'Skapa konto' : 'Logga in') + '</button></form>' +
+      '<p class="pl-auth-int">' + (ny ? 'Vi sparar din e-post och dina framsteg. ' : '') + 'Läs <a href="/integritetspolicy.html">integritetspolicyn</a>' + (ny ? ' innan du skapar ett konto' : '') + '.</p>' +
       '<div class="pl-auth-alt">' + (ny ? '<span>Har du redan ett konto?</span> <button type="button" class="pl-linkbtn" id="pl-switch">Logga in</button>'
         : '<span>Inget konto än?</span> <button type="button" class="pl-linkbtn" id="pl-switch">Skapa konto</button><button type="button" class="pl-linkbtn" id="pl-forgot">Glömt lösenordet?</button>') + '</div>' +
       '</div><div class="pl-login-info"><h2 class="display">Det här får du med ett konto</h2><ul><li>Din streak och dina framsteg per nivå sparas och följer med mellan dina enheter.</li>' + (gratis ? '<li>Kontot är gratis.</li>' : '<li>Du kan lösa in en elevkod från Simon.</li>') + '</ul>' +
@@ -1131,12 +1132,50 @@
     };
   }
 
+  var RADERA_FEL = {
+    'fel-losen': 'Fel lösenord. Kontot är kvar.',
+    'for-manga-forsok': 'För många försök. Vänta en stund och försök igen. Kontot är kvar.',
+    'logga-in-igen': 'Logga ut och in igen, och radera sedan kontot inom tio minuter. Kontot är kvar.',
+    'inte-inloggad': 'Du är inte inloggad längre. Logga in och försök igen.'
+  };
+  function kontoRadera() {
+    var losen = Konto.harLosen();
+    kontoShell('<div class="card pl-auth"><p><b>Det här tas bort för alltid:</b></p>' +
+      '<ul class="pl-radera-lista"><li>ditt konto och din e-postadress</li><li>dina framsteg och din streak</li><li>pass och inlösta elevkoder</li><li>det som sidan har sparat i den här webbläsaren</li></ul>' +
+      '<p class="muted">Det går inte att ångra. Har du betalat för något kan kvittouppgifterna behöva sparas, se <a href="/integritetspolicy.html#radera">integritetspolicyn</a>. Du kan fortsätta plugga utan konto.</p>' +
+      '<form id="pl-radera-form" novalidate>' +
+      (losen ? '<label class="pl-lbl" for="pl-pw">Ditt lösenord</label><input class="pl-inp" id="pl-pw" type="password" autocomplete="current-password" required>' : '') +
+      '<label class="pl-kryss"><input type="checkbox" id="pl-radera-ja"><span>Jag förstår att kontot och mina framsteg försvinner för alltid.</span></label>' +
+      '<p class="pl-auth-msg" role="status" aria-live="polite"></p>' +
+      '<div class="pl-actions"><button type="submit" class="btn pl-fara" id="pl-radera-go">Radera kontot</button><a class="btn btn-g" href="#plugga/konto">Avbryt</a></div></form></div>', 'Radera kontot');
+    var f = document.getElementById('pl-radera-form'), msg = f.querySelector('.pl-auth-msg'), go = document.getElementById('pl-radera-go');
+    var pw = document.getElementById('pl-pw'), ja = document.getElementById('pl-radera-ja');
+    function say(t) { msg.className = 'pl-auth-msg bad'; msg.textContent = t; }
+    f.onsubmit = function (e) {
+      e.preventDefault();
+      if (go.disabled) return;
+      if (pw && !pw.value) { say('Skriv ditt lösenord.'); pw.focus(); return; }
+      if (!ja.checked) { say('Kryssa i rutan för att bekräfta.'); ja.focus(); return; }
+      go.disabled = true; msg.className = 'pl-auth-msg'; msg.textContent = 'Raderar kontot …';
+      Konto.radera(pw ? pw.value : '').then(function (r) {
+        if (r.ok) { progress = {}; location.replace(location.pathname + '#plugga/konto/raderat'); location.reload(); return; }   // ny laddning: inget ligger kvar i minnet
+        go.disabled = false; if (pw) pw.value = '';
+        say(RADERA_FEL[r.fel] || 'Det gick inte att radera kontot just nu. Försök igen om en stund.');
+      });
+    };
+  }
+  function kontoRaderat() {
+    kontoShell('<div class="card pl-auth"><b>Kontot är borta, och dina framsteg med det.</b><span class="muted">Uppgifter som sparats i andra webbläsare du har använt ligger kvar där tills du rensar dem. Du kan fortsätta plugga utan konto.</span>' +
+      '<div class="pl-actions"><a class="btn btn-p btn-sm" href="#plugga">Till Plugga</a></div></div>', 'Kontot är raderat');
+  }
+
   function kontoInloggad() {
     var v = Konto.losInVantande(), kod = v && v.kod;
     if (!v) { var tb = Konto.tillbaka(); if (tb) { location.hash = tb; return; } }   // t.ex. till köpsidan efter inloggningen
     var losKod = v ? v.p : Promise.resolve(null);
     losKod.then(function (kr) { return Konto.profil(!!kr).then(function (p) { return Konto.betalning().then(function (b) { return { p: p, kr: kr, bet: b }; }); }); }).then(function (x) {
-      var p = x.p || {}, pass = Konto.harPass(p), kr = x.kr, bet = x.bet, gratis = gratislage();
+      if (!x.p) return Konto.loggaUt();   // kontot är raderat, t.ex. från en annan enhet
+      var p = x.p, pass = Konto.harPass(p), kr = x.kr, bet = x.bet, gratis = gratislage();
       var days = Konto.dagarKvar(p);
       kontoShell('<div class="pl-acct">' +
         '<div class="card pl-auth"><small class="muted">Inloggad som</small><b class="pl-email">' + esc(p.email || '') + '</b>' +
@@ -1150,6 +1189,8 @@
           '<div class="pl-actions"><a class="btn btn-g btn-sm" href="#plugga">Välj kurs</a><a class="btn btn-g btn-sm" href="#plugga/nivatest">Gör nivåtestet</a></div></div>' :
         '<div class="card pl-auth">' + codeForm('pl-acct-code') +
         (pass || bet ? '' : '<p class="muted" style="font-size:14px">Ingen kod? Köp öppnar snart. <a href="' + PAKET_MAIL + '">Anmäl intresse för pluggpaketet</a>.</p>') + '</div>') +
+        '<div class="card pl-auth"><b>Dina uppgifter</b><span class="muted">Läs vad vi sparar och varför i <a href="/integritetspolicy.html">integritetspolicyn</a>. Du kan när som helst radera ditt konto.</span>' +
+        '<div class="pl-actions"><a class="btn btn-g btn-sm" href="#plugga/konto/radera">Radera kontot</a></div></div>' +
         '</div>', 'Mitt konto');
       wireCode('pl-acct-code', function () { Konto.profil(true).then(kontoInloggad); });
       // Mina lektioner: betalda privatlektioner (bokade inloggad)

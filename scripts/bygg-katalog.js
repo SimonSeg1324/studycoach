@@ -7,6 +7,13 @@ const { katalog } = require('../lib/innehall');
 const { paketLista, MINUTER } = require('../lib/lektioner');
 const { publika, googlePa } = require('../lib/installningar');
 
+// Ett utkast till integritetspolicy får inte publiceras: då stannar produktionsbygget, och den förra versionen ligger kvar live.
+const kvar = (fs.readFileSync(path.join(__dirname, '..', 'public', 'integritetspolicy.html'), 'utf8').match(/\[FYLL I/g) || []).length;
+if (kvar && process.env.VERCEL_ENV === 'production') {
+  console.error('STOPP: integritetspolicyn har ' + kvar + ' ställen kvar att fylla i ([FYLL I]). Se INTEGRITET.md.');
+  process.exit(1);
+}
+
 const ut = path.join(__dirname, '..', 'public', 'plugga', 'katalog.js');
 const js = '/* Byggd av scripts/bygg-katalog.js från lib/innehall. Ändra inte för hand. */\n' +
   'window.PluggaKatalog = ' + JSON.stringify(katalog()) + ';\n' +

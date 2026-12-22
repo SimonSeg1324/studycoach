@@ -166,6 +166,11 @@ try {
   // villkorad uppdatering pending -> paid (som servern gör): andra gången ändras ingen rad
   ok('pending -> paid', asServer(`with u as (update public.lesson_bookings set payment_status = 'paid', paid_at = now() where id = '${bE}' and payment_status = 'pending' returning 1) select count(*) from u`) === '1');
   ok('andra gången: ingen ändring', asServer(`with u as (update public.lesson_bookings set payment_status = 'paid' where id = '${bE}' and payment_status = 'pending' returning 1) select count(*) from u`) === '0');
+  // som raderaKonto i lib/db.js: obetalda bokningar bort, betalda töms, sedan raderas kontot
+  const bObetald = ny(E), { RENSAD_BOKNING: R } = require('../lib/db');
+  asServer(`delete from public.lesson_bookings where user_id = '${E}' and payment_status = 'pending'`);
+  asServer(`update public.lesson_bookings set ${Object.entries(R).map(([k, v]) => k + ' = ' + (v === null ? 'null' : `'${v}'`)).join(', ')} where user_id = '${E}'`);
+  ok('radera: obetald bokning borta, betald tömd', psql(`select count(*) from public.lesson_bookings where id = '${bObetald}'`) === '0' && psql(`select customer_phone || preferred_time || course_level || (notes is null) from public.lesson_bookings where id = '${bE}'`) === 'raderadraderadraderadtrue');
   psql(`delete from auth.users where id = '${E}'`);
   ok('konto raderat: bokningen finns kvar utan user_id', psql(`select count(*) from public.lesson_bookings where id = '${bE}' and user_id is null`) === '1');
 
