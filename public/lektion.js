@@ -8,7 +8,7 @@
 
   var Lektion = window.Lektion = {};
   // Lektionsförsäljningen kan stängas av i lib/installningar.js (byggs till public/installningar.js).
-  // Avstängt ritas varken priskort eller formulär; tack-sidan finns kvar för betalningar som redan är på väg.
+  // Avstängt ritas ingenting, och routern i index.html skickar lektionslänkar till Plugga.
   function lektionerPa() { return window.LEKTIONER_PA === true; }
   var LP = window.Lektionspaket || { minuter: 60, paket: [] };
   var SID = 'studycoach-lektion-session', FORM = 'studycoach-lektion-formular';
@@ -207,8 +207,8 @@
     root = document.getElementById('lektion-root');
     if (!root) return;
     tackTok++;
-    if (parts[0] === 'tack') return viewTack();
     if (!lektionerPa()) { root.innerHTML = ''; return; }
+    if (parts[0] === 'tack') return viewTack();
     viewForm(parts[0], parts[1] === 'avbruten');
   };
 

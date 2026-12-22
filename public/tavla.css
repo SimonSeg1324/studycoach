@@ -7,6 +7,8 @@
 /* Lektionsförsäljning: data-lektion syns bara när lektionerna är på, data-utan-lektion bara när de är av */
 html:not(.lektioner-pa) [data-lektion]{display:none!important}
 html.lektioner-pa [data-utan-lektion]{display:none!important}
+/* Gratisläget: data-premium (priser, köp) syns bara i premiumläget, data-gratislage bara när allt är gratis */
+html:not(.premiumlage) [data-premium],html.premiumlage [data-gratislage]{display:none!important}
 
 /* Typsnitten ligger på samma server (latin-delen från Google Fonts, OFL-licens) */
 @font-face{font-family:'Shantell Sans';font-style:normal;font-weight:500;font-display:swap;src:url(fonts/shantell-sans-latin.woff2) format('woff2')}

@@ -3,6 +3,7 @@
 // Stripe och Resend är låtsas: ingen riktig betalning eller mejlutskick sker.
 'use strict';
 process.env.STUDYCOACH_FAKE_DB = '1';
+process.env.GRATISLAGE = 'false'; process.env.BETALNINGAR_PA = 'true';   // betalläget (B); spärrarna testas i tests/lagen.test.js
 delete process.env.VERCEL;
 const { Readable } = require('stream');
 const Stripe = require('stripe');
@@ -51,7 +52,7 @@ const dagarTill = iso => (Date.parse(iso) - Date.now()) / 864e5;
   r = await call('config');
   ok('config: betalning av utan nyckel', r.data.betalning === false, r.data);
   r = await call('create-checkout', { token: GRATIS });
-  ok('create-checkout: 503 utan Stripe-nyckel', r.status === 503, r);
+  ok('create-checkout: 403 utan Stripe-nyckel', r.status === 403 && r.data.fel === 'inte-tillgangligt', r);
   r = await call('stripe-webhook', { body: '{}' });
   ok('webhook: 503 utan hemlighet', r.status === 503, r);
 

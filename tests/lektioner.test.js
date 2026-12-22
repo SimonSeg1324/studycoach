@@ -3,13 +3,13 @@
 // webhooken för type 'lesson' (betald, dubblett, mejl till kund och Simon, mejlfel) och lesson-status.
 'use strict';
 process.env.STUDYCOACH_FAKE_DB = '1';
+process.env.GRATISLAGE = 'false'; process.env.BETALNINGAR_PA = 'true';   // läge C; LEKTIONER_PA sätts per anrop i post()
 delete process.env.VERCEL;
 const { Readable } = require('stream');
 const Stripe = require('stripe');
 const { db, nollstallFake } = require('../lib/db');
 const bet = require('../lib/betalning');
 const lek = require('../lib/lektioner');
-const installningar = require('../lib/installningar');
 const route = n => require('../api/' + n);
 
 let errors = 0;
@@ -17,15 +17,14 @@ function ok(name, cond, extra) { if (!cond) { errors++; console.log('FEL', name,
 function tok(sub) { const b = o => Buffer.from(JSON.stringify(o)).toString('base64url'); return b({ alg: 'none' }) + '.' + b({ sub }) + '.x'; }
 function resMock() { return { statusCode: 200, headers: {}, setHeader(k, v) { this.headers[k.toLowerCase()] = v; }, end(s) { this.body = s; } }; }
 async function kor(name, req) { const res = resMock(); await route(name)(req, res); let data = null; try { data = JSON.parse(res.body); } catch (e) {} return { status: res.statusCode, data }; }
-async function post(body, token, lektionerPa = true) {
-  const tidigare = installningar.LEKTIONER_PA;
-  installningar.LEKTIONER_PA = lektionerPa;
+async function post(body, token, lektionerPa = 'true') {
+  if (lektionerPa === undefined || lektionerPa === null) delete process.env.LEKTIONER_PA; else process.env.LEKTIONER_PA = lektionerPa;
   try {
     const headers = { host: 'studycoach-self.vercel.app' };
     if (token) headers.authorization = 'Bearer ' + token;
     return await kor('create-lesson-checkout', { method: 'POST', url: '/api/create-lesson-checkout', headers, body });
   } finally {
-    installningar.LEKTIONER_PA = tidigare;
+    delete process.env.LEKTIONER_PA;
   }
 }
 const HEMLIG = 'whsec_lektionstest';
@@ -59,16 +58,16 @@ const GILTIG = { paket: 'pack_6', namn: 'Anna Andersson', epost: 'Anna@Exempel.s
 
   // ---- create-lesson-checkout ----
   delete process.env.STRIPE_SECRET_KEY; bet.settStripe(null);
-  r = await post(GILTIG); ok('503 utan Stripe', r.status === 503, r);
+  r = await post(GILTIG); ok('403 utan Stripe', r.status === 403, r);
   const anrop = [];
   process.env.STRIPE_SECRET_KEY = 'sk_test_x'; process.env.STRIPE_WEBHOOK_SECRET = HEMLIG;
   let stripeFel = false;
   bet.settStripe({ checkout: { sessions: { async create(p) { if (stripeFel) throw new Error('nere'); anrop.push(p); return { id: 'cs_test_lektion' + anrop.length, url: 'https://checkout.stripe.com/x' + anrop.length }; } } }, webhooks: Stripe.webhooks });
-  for (const flagga of [false, 'true', 1, null]) {
+  for (const flagga of ['false', 'ja', '1', '"true"', '', null]) {
     const bokningarFore = Object.keys(db()._bokningar).length;
     const anropFore = anrop.length;
     r = await post(GILTIG, null, flagga);
-    ok('avstängt: 403 lektioner-av', r.status === 403 && r.data.fel === 'lektioner-av', r);
+    ok('avstängt: 403', r.status === 403 && r.data.fel === 'inte-tillgangligt', r);
     ok('avstängt: ingen bokning sparad', Object.keys(db()._bokningar).length === bokningarFore);
     ok('avstängt: inget anrop till Stripe', anrop.length === anropFore);
   }

@@ -7,6 +7,7 @@ const { skicka } = require('../../lib/http');
 const { db } = require('../../lib/db');
 const { paminnelseMejl, skicka: skickaMejl } = require('../../lib/epost');
 const { siteUrl } = require('../../lib/site');
+const { passkopPa } = require('../../lib/installningar');
 
 const FONSTER_DAGAR = 7;
 const PAUS_MS = 600;   // Resend tillåter 10 anrop per sekund per team; vi håller oss långt under
@@ -25,6 +26,9 @@ module.exports = async (req, res) => {
   const ok = arBehorig(req);
   if (ok === null) return skicka(res, 503, { fel: 'cron-secret-saknas' });
   if (!ok) return skicka(res, 401, { fel: 'inte-behorig' });
+  // Går det inte att köpa ett pass ska ingen påminnas om det. Flaggorna lämnas orörda. När köpen öppnas igen får bara den
+  // som har ett pass som går ut inom 7 dagar ett mejl: redan utgångna pass plockas aldrig upp (se paminnelseKandidater).
+  if (!passkopPa()) return skicka(res, 200, { pausad: true, skickade: 0 });
   const d = db();
   if (!d) return skicka(res, 503, { fel: 'ej-konfigurerad' });
   if (!process.env.RESEND_API_KEY) return skicka(res, 503, { fel: 'resend-saknas' });

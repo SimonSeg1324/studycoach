@@ -4,6 +4,12 @@ Studycoach = Simons sida för mattehandledning + pluggverktyget "Plugga". `main`
 GitHub Pages (används i jobbansökningar). SaaS-uppgraderingen byggs på `feat/saas-upgrade` och ska till Vercel.
 Rör aldrig `main` och slå inte ihop något förrän Simon säger att hela uppgraderingen är färdigtestad.
 
+## Lägen (viktigast)
+- Sidan är i **gratisläget**: `GRATISLAGE=true`, `BETALNINGAR_PA=false`, `LEKTIONER_PA=false` (miljövariabler, tolkas bara i `lib/installningar.js`,
+  säkra standardvärden). Ändra aldrig standardvärdena och öppna aldrig betalningar utan Simons uttryckliga ja. Hur man byter: `AKTIVERING.md`.
+- Vem får öva: bara `harStudieatkomst()` i `lib/pass.js`. Skapa betalning: bara `skapaSession()` i `lib/betalning.js`. Skriv aldrig premium till databasen för gratislägets skull.
+- Ny text om pris/köp/pass: bakom `gratislage()` i JS eller `data-premium` i HTML. Lektioner: `data-lektion`.
+
 ## Tech-stack
 - Frontend: ren HTML/CSS/JS (ES5, IIFE:er) i `public/`. Backend: Vercel Functions (Node, CommonJS) i `api/`. Beroenden: supabase-js, stripe.
 - Supabase Auth (e-post + Google, PKCE) + Postgres med RLS. Stripe Checkout, Resend (mejl), Vercel Cron. KaTeX i `public/` (vanlig scroll, inget animationsbibliotek).
@@ -22,21 +28,22 @@ Rör aldrig `main` och slå inte ihop något förrän Simon säger att hela uppg
   user_id kan vara null = gäst, payment_status pending|paid; RLS: inloggad ser egna, ingen klient skriver).
 
 ## API (`api/*.js`)
-- `GET /api/config` (+ `betalning`), `GET /api/diagnostic`, `GET /api/preview` (aldrig facit), `POST /api/generate-task` (pass krävs
-  utom gratis moment: 401/403), `POST /api/record-progress`, `POST /api/redeem-code` (inloggad).
-- `POST /api/create-checkout` – inloggad; Stripe Checkout 149 kr SEK, engångsköp; svarar `{url}`. Ger INTE pass.
-- `POST /api/create-lesson-checkout` – gäst eller inloggad (då user_id); kontrollerar formuläret, skapar `lesson_bookings`
+- `GET /api/config` (+ `gratislage`, `betalning`, `lektioner`), `GET /api/diagnostic`, `GET /api/preview` (aldrig facit), `POST /api/generate-task` (öppen i
+  gratisläget; annars krävs pass utom för gratis moment: 401/403), `POST /api/record-progress`, `POST /api/redeem-code` (inloggad).
+- `POST /api/create-checkout` – 403 `inte-tillgangligt` när köp är av; annars inloggad; Stripe Checkout 149 kr SEK, engångsköp; svarar `{url}`. Ger INTE pass.
+- `POST /api/create-lesson-checkout` – 403 när lektioner eller betalningar är av; annars gäst eller inloggad (då user_id); kontrollerar formuläret, skapar `lesson_bookings`
   (pending) + Checkout med `metadata {type:'lesson', booking_id}`. `GET /api/lesson-status?session_id=` – för tack-sidan.
-- `POST /api/stripe-webhook` – signatur på rå kropp; `checkout.session.completed`/`async_payment_succeeded` + `paid`. `type`
+- `POST /api/stripe-webhook` – signatur på rå kropp; öppen även när köp är av, men testhändelser ignoreras mot riktiga elever; `checkout.session.completed`/`async_payment_succeeded` + `paid`. `type`
   `study_pass` -> `grant_premium` (+3 mån, idempotent via `payments`); `lesson` -> paid + mejl till kund och Simon (flaggor per mejl).
-- `GET /api/cron/check-renewals` – Cron 07:00 UTC, `Bearer CRON_SECRET`; mejlar pass som går ut inom 7 dagar (renewal_reminder_sent).
+- `GET /api/cron/check-renewals` – Cron 07:00 UTC, `Bearer CRON_SECRET`; mejlar pass som går ut inom 7 dagar (renewal_reminder_sent). Pausad när pass inte går att köpa.
 
 ## Miljövariabler (Vercel, Production; aldrig i repot)
 - `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `RESEND_API_KEY`,
-  `RESEND_FROM` (verifierad domän krävs för mejl till kunder), `CRON_SECRET`; valfria `SITE_URL`, `LEKTION_PRISER`, `LEKTION_NOTIS_MEJL`.
+  `RESEND_FROM` (verifierad domän krävs för mejl till kunder), `CRON_SECRET`; valfria `GRATISLAGE`, `BETALNINGAR_PA`, `LEKTIONER_PA`, `STRIPE_LAGE`, `SITE_URL`, `LEKTION_PRISER`, `LEKTION_NOTIS_MEJL`.
 
 ## Starta och testa
 - `npm install`, `node scripts/dev.js` (localhost:3000), `.env.local` enligt `.env.example`, eller `STUDYCOACH_FAKE_DB=1`
-  (+ `STUDYCOACH_FAKE_STRIPE=1`: köp ger pass direkt; elever elev-gratis/elev-premium, öppna `/?elev=premium` för att se sidan som inloggad, kod SIMON-TEST).
-- `npm test` (körs även av CI vid push): plugga, teori, api, betalning, lektioner, konto, db (db kräver PGHOST/PGPORT/PGUSER). Känd bugg: `parse()` läser "2 1/2" som 10,5.
+  (+ `STUDYCOACH_FAKE_STRIPE=1 BETALNINGAR_PA=true GRATISLAGE=false`: köp ger pass direkt; elever elev-gratis/elev-premium, öppna `/?elev=premium` för att se sidan som inloggad, kod SIMON-TEST).
+- `npm test` (körs även av CI vid push): plugga, teori, labb, api, lagen, betalning, vercel-webhook, lektioner, konto, db (db kräver PGHOST/PGPORT/PGUSER). Känd bugg: `parse()` läser "2 1/2" som 10,5.
+- `npm run test:e2e`: hela elevresan i Chrome mot en låtsas-Supabase (`tests/e2e/`), inga nya beroenden. Kör den när vyer, konto eller lägen ändras.
 - Ta INTE Playwright-skärmbilder om Simon inte uttryckligen ber om det (tester och konsolkontroller går bra).
