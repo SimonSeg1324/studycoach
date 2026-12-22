@@ -205,6 +205,7 @@ async function granska(s, namn, { mobil } = {}) {
     const rid = await r1.js('return (await Konto.session()).user.id'), finns = () => !!sb.d._profiler[rid];
     await r1.ga(bas + '/#plugga/konto'); await r1.vanta('!!document.querySelector("a[href=\\"#plugga/konto/radera\\"]")'); ok('policyn länkas på kontosidan', await r1.js('return !!document.querySelector(".pl-acct a[href=\\"/integritetspolicy.html\\"]")'));
     for (const b of [375, 768, 1280, 390]) { await r1.bredd(b); await r1.ga(bas + '/#plugga/konto/radera'); await r1.vanta('!!document.getElementById("pl-radera-form")'); await granska(r1, 'radera ' + b); await bild(r1, 'radera-' + b, true); }
+    await r1.ga(bas + '/#plugga/konto/nytt-losenord'); await r1.vanta('!!document.getElementById("pl-logout")'); ok('lösenordet går bara att byta via mejllänken', await r1.js('return !document.getElementById("pl-pw")')); await r1.ga(bas + '/#plugga/konto/radera'); await r1.vanta('!!document.getElementById("pl-radera-form")');
     const raderaMsg = () => r1.js('return document.querySelector(".pl-auth-msg").innerText');
     await r1.klicka('#pl-radera-go'); ok('radera: lösenord krävs', /lösenord/.test(await raderaMsg()) && finns());
     await r1.skriv('#pl-pw', 'losenord-e2e'); await r1.klicka('#pl-radera-go'); ok('radera: kryss krävs', /Kryssa/.test(await raderaMsg()) && finns());

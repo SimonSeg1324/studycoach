@@ -44,13 +44,14 @@
 
   <h2 id="uppgifter">Vad sparas, och varför?</h2>
   <h3>Utan konto</h3>
-  <p>När du svarar på uppgifter sparar din webbläsare hur många du har klarat, vald nivå och vilket moment du öppnade senast. Uppgifterna stannar i webbläsaren. När du hämtar en uppgift får servern veta vilken övning det gäller, men inte vem du är.</p>
+  <p>När du svarar på uppgifter sparar din webbläsare hur många du har klarat, vald nivå och vilket moment du öppnade senast. Uppgifterna stannar i webbläsaren. När du hämtar en uppgift får servern veta vilken övning det gäller, men vi kopplar det inte till dig. Din IP-adress syns i tekniska loggar, se nedan.</p>
   <h3>Med konto</h3>
   <ul>
     <li><b>E-postadress:</b> för att du ska kunna logga in, bekräfta kontot och byta lösenord.</li>
     <li><b>Lösenord:</b> sparas i en skyddad form som gör att vi inte kan läsa det.</li>
     <li><b>Framsteg:</b> hur många uppgifter du klarat per moment och nivå, och när det senast ändrades.</li>
     <li><b>Streak:</b> hur många dagar i rad du har pluggat och senaste dagen.</li>
+    <li><b>Elevkoder:</b> vilka koder du har löst in, pass de har gett och felaktiga försök, för att stoppa gissningar.</li>
     <li><b>Tider:</b> när kontot skapades och när du loggade in.</li>
   </ul>
   <p>Dina svar på uppgifterna och resultatet på nivåtestet sparas inte på servern. Vi frågar inte efter namn, ålder, skola eller klass. Framstegen används bara för att visa dem för dig. Inga beslut om dig fattas automatiskt.</p>
@@ -77,7 +78,7 @@
   <table>
     <thead><tr><th scope="col">Företag</th><th scope="col">Gör</th><th scope="col">Får</th></tr></thead>
     <tbody>
-      <tr><th scope="row">Supabase</th><td>Inloggning och databas. Databasen ligger på Irland.</td><td>E-post, skyddat lösenord, framsteg, inloggningstider, tekniska loggar</td></tr>
+      <tr><th scope="row">Supabase</th><td>Inloggning och databas. <mark>[FYLL I: bekräfta att databasen ligger på Irland]</mark></td><td>E-post, skyddat lösenord, framsteg, inloggningstider, tekniska loggar</td></tr>
       <tr><th scope="row">Vercel</th><td>Visar sidan och kör servern.</td><td>IP-adress och andra tekniska loggar. Kontouppgifter passerar, men sparas inte där.</td></tr>
       <tr><th scope="row">Resend</th><td>Skickar mejl.</td><td><mark>[FYLL I: bekräfta om kontomejlen skickas via Resend eller Supabase]</mark></td></tr>
       <tr><th scope="row">Stripe</th><td>Betalningar. Avstängt just nu.</td><td>Bara uppgifter från tidigare köp</td></tr>
@@ -86,11 +87,11 @@
   </div>
   <p>Företagen är amerikanska eller har koppling till USA, så uppgifter kan behandlas utanför EU. <mark>[FYLL I: vilket skydd som gäller för varje företag, när avtalen är kontrollerade]</mark></p>
   <h3>Google-inloggning</h3>
-  <p>Den är inte påslagen. Slås den på får vi namn, e-post, profilbild och ett id från Google om du väljer att logga in så. Vi använder bara e-posten och id:t, för att logga in dig. Google-uppgifter används aldrig till reklam och säljs aldrig.</p>
+  <p>Den är inte påslagen. Slås den på får vi namn, e-post, profilbild och ett id från Google om du väljer att logga in så. De sparas hos Supabase. Vi använder bara e-posten och id:t, för att logga in dig. Google-uppgifter används aldrig till reklam och säljs aldrig.</p>
 
   <h2 id="lagring">Kakor och lagring i webbläsaren</h2>
-  <p>Vi använder inga kakor för reklam eller statistik. Det som sparas i din webbläsare behövs för det du själv gör här: din inloggning, dina framsteg, vald nivå och senaste moment. Därför finns ingen ruta om kakor. När du klickar på en länk i ett mejl från oss kan Supabase säkerhetstjänst sätta en kortlivad kaka som skyddar mot robotar.</p>
-  <p>Framsteg som har sparats i webbläsaren ligger kvar när du loggar ut. Delar du dator kan du rensa dem här. Det tar också bort inloggningen i den här webbläsaren, men inte ditt konto.</p>
+  <p>Vi använder inga kakor för reklam eller statistik. Det som sparas i din webbläsare behövs för det du själv gör här: din inloggning, dina framsteg, vald nivå, senaste moment och tillfälligt vilken sida du kom ifrån eller en elevkod du skrivit in. Därför finns ingen ruta om kakor. När du klickar på en länk i ett mejl från oss kan Supabase säkerhetstjänst sätta en kortlivad kaka som skyddar mot robotar.</p>
+  <p>Framsteg som har sparats i webbläsaren ligger kvar när du loggar ut. Delar du dator kan du rensa dem här. Stäng först andra flikar med Studycoach. Det tar också bort inloggningen i den här webbläsaren, men inte ditt konto.</p>
   <p><button type="button" class="btn btn-g" id="rensa">Rensa den här webbläsaren</button> <span id="rensa-svar" role="status" aria-live="polite"></span></p>
 
   <h2 id="tid">Hur länge sparas uppgifterna?</h2>
@@ -102,11 +103,17 @@
   </ul>
 
   <h2 id="radera">Radera ditt konto</h2>
-  <p>Logga in, gå till <a href="/#plugga/konto">Mitt konto</a> och välj Radera kontot. Du bekräftar med ditt lösenord. Då försvinner kontot, e-postadressen, framstegen, streaken, passen och de inlösta koderna direkt ur databasen. Det går inte att ångra.</p>
-  <p>Har du betalat för något kan kvittouppgifterna finnas kvar. För en betald lektion är det namn, e-post, paket, belopp och datum. Telefon, kurs, önskad tid och meddelande tas bort. Kopior i leverantörernas loggar och säkerhetskopior kan ligga kvar en kort tid innan de försvinner.</p>
+  <p>Logga in, gå till <a href="/#plugga/konto">Mitt konto</a> och välj Radera kontot. Du bekräftar med ditt lösenord. Då tar vi direkt bort kontot, framstegen, streaken, passen och de inlösta koderna. Det går inte att ångra.</p>
+  <p>Det här kan finnas kvar efteråt:</p>
+  <ul>
+    <li><b>Har du betalat för något:</b> kvittot, och uppgifter hos Stripe. För en betald lektion sparar vi namn, e-post, paket, belopp och datum.</li>
+    <li><b>Har du bokat en lektion:</b> mejlen om bokningen, med det du skrev i den.</li>
+    <li><b>Loggar och säkerhetskopior</b> hos företagen ovan. <mark>[FYLL I: hur länge, när det är kontrollerat]</mark></li>
+  </ul>
+  <p>Hör av dig om du vill att vi går igenom det också.</p>
 
   <h2 id="rattigheter">Dina rättigheter</h2>
-  <p>Du har rätt att få veta vad vi har sparat om dig, få fel rättade, få uppgifter raderade och få ut dina uppgifter. Du kan också be oss begränsa användningen eller säga nej till den. Bygger något på ditt samtycke får du ta tillbaka det när du vill. Hör av dig till <mark>[FYLL I: kontaktuppgift]</mark>. Du får svar inom en månad.</p>
+  <p>Du har rätt att få veta vad vi har sparat om dig, få fel rättade, få uppgifter raderade och få ut dina uppgifter. Du kan också be oss begränsa användningen eller säga nej till den. Bygger något på ditt samtycke får du ta tillbaka det när du vill. Hör av dig till <mark>[FYLL I: kontaktuppgift]</mark>. Du får normalt svar inom en månad. Ibland finns undantag i lagen, och då förklarar vi varför.</p>
   <p>Tycker du att vi gör fel kan du klaga hos <a href="https://www.imy.se/" rel="noopener">Integritetsskyddsmyndigheten (IMY)</a>.</p>
 
   <h2 id="andringar">Om policyn ändras</h2>
@@ -122,7 +129,7 @@ document.getElementById('rensa').onclick = function () {
   [function () { return localStorage; }, function () { return sessionStorage; }].forEach(function (f) {
     try { var s = f(); Object.keys(s).forEach(function (k) { if (/^studycoach-|^sb-.+-auth-token/.test(k)) s.removeItem(k); }); } catch (e) { ok = false; }
   });
-  document.getElementById('rensa-svar').textContent = ok ? 'Klart. Inget från Studycoach finns kvar i den här webbläsaren.' : 'Det gick inte. Rensa webbplatsens data i webbläsarens inställningar.';
+  document.getElementById('rensa-svar').textContent = ok ? 'Klart. Det som Studycoach har sparat i den här webbläsaren är borttaget.' : 'Det gick inte. Rensa webbplatsens data i webbläsarens inställningar.';
 };
 </script>
 </body>

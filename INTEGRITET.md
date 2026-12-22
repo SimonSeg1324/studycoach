@@ -25,6 +25,14 @@ Källorna lästes 22 december 2026.
 9. **Hur elever får veta** om policyn ändras, och vem som hanterar en personuppgiftsincident (anmälan till IMY normalt inom 72 timmar).
 10. **Vem skickar kontomejlen?** Se Supabase → Authentication → Emails → SMTP. Står Resend där ska det stå i policyn.
 
+## Inställningar i Supabase som måste kontrolleras före publicering
+
+1. **Kräv nuvarande lösenord vid lösenordsbyte** (Authentication → Sign In / Providers → Email). Utan det kan den som hittar en inloggad
+   dator byta lösenord från webbläsarens konsol, och sedan radera kontot. Sidan visar bara lösenordsbytet via mejllänken, men det
+   stoppar inte den som kan använda konsolen. Kontrollera att länken i "Glömt lösenordet?" fortfarande fungerar med inställningen på.
+2. **Audit Logs:** kontohändelser kan ligga kvar i `auth.audit_log_entries` med e-postadress efter en radering. Se vad som sparas.
+3. **Region och säkerhetskopior** under Project Settings och Database → Backups.
+
 ## Vad som sparas
 
 | Uppgift | Var | Behövs för | Vid radering |
@@ -36,6 +44,9 @@ Källorna lästes 22 december 2026.
 | Kvitto: belopp, datum, Stripes sessions-id | `payments` | betalningar | blir kvar utan koppling till kontot |
 | Obetald bokning | `lesson_bookings` | lektioner (av) | tas bort |
 | Betald bokning | `lesson_bookings` | lektioner (av) | namn, e-post, paket, belopp och datum blir kvar. Telefon, kurs, tid och meddelande töms |
+
+**Utanför databasen:** bokningsmejlen (namn, telefon, kurs, tid, meddelande) kan finnas i Simons inkorg och hos Resend, och kunder och
+betalningar hos Stripe. De raderas inte automatiskt.
 
 Svar, nivåtestresultat, namn, ålder och skola sparas inte. Gästbokningar (utan konto) hör inte till något konto och raderas på begäran.
 
@@ -73,7 +84,8 @@ första hand, men bör vägas in i beslut 3.
 4. Webbläsaren rensas. En gammal token på en annan enhet slutar fungera, eftersom servern frågar Supabase vid varje anrop.
 
 Ingen migrering behövs. Stegen är inte en enda transaktion: avbryts det mellan dem finns kontot kvar och raderingen kan göras om.
-**Manuellt efteråt:** har personen betalat finns uppgifter i Stripe. Hitta dem via `payments.stripe_session_id`.
+**Köp:** efter raderingen går en rad i `payments` inte att koppla till personen, och Simon får ingen signal. Ber någon om radering hos Stripe:
+sök på e-postadressen där. Innan betalningar öppnas igen måste det här lösas, se `AKTIVERING.md`.
 
 ## Källor
 

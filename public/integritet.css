@@ -1,7 +1,7 @@
 /* Integritetspolicyn: en lugn textsida på samma krittavla (färger och typsnitt från tavla.css) */
 .int{padding-top:48px;padding-bottom:80px}
 .int>*{max-width:68ch}
-.int h1{font-size:clamp(34px,6vw,52px);line-height:1.1;margin-bottom:16px}
+.int h1{font-size:clamp(32px,6vw,52px);line-height:1.1;margin-bottom:16px}
 .int h2{font-size:26px;line-height:1.25;margin:48px 0 12px}
 .int h3{font-size:19px;margin:24px 0 8px}
 .int p,.int ul{margin:0 0 16px}

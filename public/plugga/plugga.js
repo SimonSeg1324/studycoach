@@ -1037,7 +1037,7 @@
     Konto.konfigurerad().then(function (ok) {
       if (!ok) return kontoShell('<div class="card pl-auth"><b>Inloggningen är inte igång ännu.</b><span class="muted">' + (gratislage() ? 'Du kan plugga och göra nivåtestet utan konto.' : 'Nivåtestet och ett moment per kurs går att använda utan konto.') + '</span><a class="btn btn-g btn-sm" href="#plugga/nivatest" style="align-self:flex-start">Gör nivåtestet</a></div>', 'Konto');
       return Konto.session().then(function (sess) { if (sess) Konto.returfel();   // redan inloggad: felet ska inte ligga kvar till nästa person
-        if (sub === 'raderat') kontoRaderat(); else if (sess && sub === 'nytt-losenord') kontoNyttLosen(); else if (sess && sub === 'radera') kontoRadera(); else if (sess) kontoInloggad(); else kontoLogin(sub === 'ny' ? 'ny' : 'in'); });
+        if (sub === 'raderat') kontoRaderat(); else if (sess && sub === 'nytt-losenord' && Konto.farBytaLosen()) kontoNyttLosen(); else if (sess && sub === 'radera') kontoRadera(); else if (sess) kontoInloggad(); else kontoLogin(sub === 'ny' ? 'ny' : 'in'); });
     });
   }
   function kontoShell(inner, h1, lead) {
@@ -1133,9 +1133,11 @@
   }
 
   var RADERA_FEL = {
-    'fel-losen': 'Fel lösenord. Kontot är kvar.',
-    'for-manga-forsok': 'För många försök. Vänta en stund och försök igen. Kontot är kvar.',
-    'logga-in-igen': 'Logga ut och in igen, och radera sedan kontot inom tio minuter. Kontot är kvar.',
+    'fel-losen': 'Fel lösenord, eller så är kontot redan raderat.',
+    'for-manga-forsok': 'För många försök. Vänta en stund och försök igen.',
+    'logga-in-igen': 'Logga ut och in igen, och radera sedan kontot inom tio minuter.',
+    'inloggning': 'Kunde inte nå inloggningen. Kolla internetanslutningen och försök igen.',
+    'oklart': 'Vi fick inget tydligt svar. Kontot kan redan vara raderat. Logga ut och försök logga in igen för att se.',
     'inte-inloggad': 'Du är inte inloggad längre. Logga in och försök igen.'
   };
   function kontoRadera() {
