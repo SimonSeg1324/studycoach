@@ -65,6 +65,7 @@ function starta(port) {
       }
       if (u.pathname === '/auth/v1/user') return jag ? svar(200, anv(jag)) : svar(403, { code: 403, msg: 'invalid JWT' });
       const rad = /^\/auth\/v1\/admin\/users\/(.+)$/.exec(u.pathname);
+      if (rad && req.method === 'GET') { const k = service && Object.values(konton).find(x => x.id === rad[1]); return k ? svar(200, anv(k)) : svar(service ? 404 : 403, { code: 404, msg: 'User not found' }); }
       if (rad && req.method === 'DELETE') {
         if (!service) { nekade.push('admin'); return svar(403, {}); }
         const e = Object.keys(konton).find(x => konton[x].id === rad[1]); if (!e) return svar(404, { code: 404, msg: 'User not found' });

@@ -68,9 +68,9 @@ const JA = { bekrafta: 'RADERA' };
   delete process.env.STUDYCOACH_FAKE_DB; process.env.SUPABASE_URL = 'http://127.0.0.1:' + srv.address().port; process.env.SUPABASE_SERVICE_ROLE_KEY = 'service-test';
   r = await anropa(tok('33333333-3333-4333-8333-333333333333', farsk), JA); ok('riktig koppling: 200', r.status === 200, r);
   const ord = sett.map(x => x.m + ' ' + x.u.split('?')[0]).join(' | ');
-  ok('ordning: bokningar först, kontot sist', ord === 'GET /auth/v1/user | DELETE /rest/v1/lesson_bookings | PATCH /rest/v1/lesson_bookings | DELETE /auth/v1/admin/users/33333333-3333-4333-8333-333333333333', ord);
+  ok('ordning: bokningar först, kontot sist', ord === 'GET /auth/v1/user | DELETE /rest/v1/lesson_bookings | PATCH /rest/v1/lesson_bookings | GET /auth/v1/admin/users/33333333-3333-4333-8333-333333333333 | DELETE /auth/v1/admin/users/33333333-3333-4333-8333-333333333333', ord);
   ok('bara obetalda raderas, bara egna rader rörs', /user_id=eq\.33333333-3333-4333-8333-333333333333/.test(sett[1].u) && /payment_status=eq\.pending/.test(sett[1].u) && /user_id=eq\.33333333-3333-4333-8333-333333333333/.test(sett[2].u), sett);
-  ok('hård radering', !/"should_soft_delete":true/.test(sett[3].kropp), sett[3]);
+  ok('hård radering', !/"should_soft_delete":true/.test(sett[4].kropp), sett[4]);
   const logg = [], ce = console.error; console.error = (...a) => logg.push(a.join(' '));
   for (const k of [/^DELETE \/rest/, /^PATCH/]) { sett.length = 0; krasch = k; r = await anropa(tok('33333333-3333-4333-8333-333333333333', farsk), JA); ok('databasfel -> 502 och kontot kvar', r.status === 502 && !sett.some(x => /admin/.test(x.u)), sett); }
   krasch = /admin/; r = await anropa(tok('33333333-3333-4333-8333-333333333333', farsk), JA); ok('fel vid raderingen -> 502', r.status === 502);
